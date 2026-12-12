@@ -2,6 +2,10 @@
 
 HD-2D 像素海岛经营游戏，使用 React 19、TypeScript、Three.js / React Three Fiber、Zustand、Vite 与 Fastify。默认采用高清多向 HD-2D 角色、真 3D 贴图建筑与风摆果树，配合 Gerstner 海浪、焦散和柔和抗锯齿。
 
+## 下载版本
+
+在 [GitHub Releases](https://github.com/linjianyan0229/fram-game/releases/latest) 下载静态前端、API 或 [Docker 离线部署包](docs/DOCKER_OFFLINE.md)。发布时推送与 `package.json` 版本相符的 `vX.Y.Z` 标签，GitHub Actions 会运行测试、构建镜像并验证服务就绪后发布。
+
 ## 启动
 
 使用 Node.js 22+ 与 PostgreSQL 16。先配置 DATABASE_URL，再启动联机服务；生产镜像使用 Node 22，当前本机验收为 Node 26.13.1。可选 SQLite 历史导入需要支持 node:sqlite 的 Node 版本，生产 API 不依赖 SQLite。

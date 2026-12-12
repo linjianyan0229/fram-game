@@ -1,0 +1,63 @@
+name: Release
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    services:
+      db:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: ci-only
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      IMAGE_TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: npm
+      - name: Verify and build
+        env:
+          TEST_DATABASE_URL: postgresql://postgres:ci-only@127.0.0.1:5432/postgres
+        run: |
+          test "$IMAGE_TAG" = "v$(node -p 'require("./package.json").version')"
+          npm ci
+          npm run verify:assets
+          npm test
+          npm run build
+          npm run build:server
+      - name: Build and smoke-test the Docker stack
+        run: |
+          export POSTGRES_PASSWORD=$(openssl rand -hex 32) JWT_SECRET=$(openssl rand -hex 48)
+          docker compose build
+          docker compose up -d --wait --wait-timeout 150 --no-build
+          curl -fsS http://127.0.0.1:8088/ready
+          curl -fsS http://127.0.0.1:8088/ -o /dev/null
+          docker compose exec -T web test ! -d /usr/share/nginx/html/assets/raw
+      - name: Package web, API and offline Docker images
+        run: |
+          mkdir -p release offline
+          (cd dist && zip -q -r "../release/fram-game-web-$IMAGE_TAG.zip" . -x 'assets/raw/*')
+          tar -czf "release/fram-game-api-$IMAGE_TAG.tar.gz" dist-server server/migrations deploy/entrypoint.mjs package.json package-lock.json .env.example
+          docker save -o offline/images.tar "create-world-web:$IMAGE_TAG" "create-world-api:$IMAGE_TAG" postgres:16-alpine
+          cp .env.example offline/
+          cp docs/DOCKER_OFFLINE.md offline/README.md
+          sed -e '/^    build:/d' -e 's/\${IMAGE_TAG:-latest}/'"$IMAGE_TAG"'/g' docker-compose.yml > offline/docker-compose.yml
+          (cd offline && zip -q -1 -r "../release/fram-game-docker-linux-amd64-$IMAGE_TAG.zip" .)
+          (cd release && sha256sum *.zip *.tar.gz > SHA256SUMS)
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$IMAGE_TAG" --verify-tag --title "创世界 · 海岛牧场 $IMAGE_TAG" --notes-file docs/DOCKER_OFFLINE.md release/*
