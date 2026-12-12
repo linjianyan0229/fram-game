@@ -1,0 +1,10 @@
+[Unit]
+Description=Create World PostgreSQL daily backup
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/create-world
+ExecStart=/usr/bin/bash scripts/backup-pg.sh
+UMask=0077

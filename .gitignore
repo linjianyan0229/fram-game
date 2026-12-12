@@ -1,0 +1,19 @@
+node_modules/
+dist/
+*.tsbuildinfo
+artifacts/
+.DS_Store
+server/data/
+.env
+.env.*
+!.env.example
+dist-server/
+*.dump
+*.dump.*
+*.log
+backups/
+*.env
+*.pem
+*.key
+# Local deployment notes contain private host credentials.
+/PRODUCTION_DEPLOYMENT_PLAN.md

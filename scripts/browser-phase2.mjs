@@ -1,0 +1,143 @@
+import { chromium } from '@playwright/test';
+import { mkdir, writeFile } from 'node:fs/promises';
+await mkdir('artifacts', { recursive: true });
+const base = process.env.GAME_URL || 'http://127.0.0.1:5175/';
+const browser = await chromium.launch({ channel: 'chrome', headless: true });
+const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+const errors = []; const failed = [];
+page.on('pageerror', e => errors.push(e.message));
+page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+page.on('requestfailed', r => { if (!r.url().includes('favicon')) failed.push(r.url() + ' ' + r.failure()?.errorText); });
+page.on('response', r => { if (r.status() >= 400 && new URL(r.url()).pathname.startsWith('/assets/')) failed.push(r.status() + ' ' + r.url()); });
+await page.addInitScript(() => { if(!sessionStorage.getItem('phase2-started')){localStorage.removeItem('create-world-save-v1');localStorage.removeItem('create-world-save-v2');sessionStorage.setItem('phase2-started','1');} });
+await page.goto(base, { waitUntil: 'networkidle' });
+await page.waitForSelector('canvas');
+await page.evaluate(async () => {
+  const u = performance.getEntriesByType('resource').map(x => x.name).find(x => x.includes('/src/store/useGameStore.ts'));
+  window.__store = (await import(u)).useGameStore;
+  const simulationUrl=performance.getEntriesByType('resource').map(x=>x.name).find(x=>x.includes('/src/engine/simulation.ts'));
+  window.__settleRaid=(await import(simulationUrl)).settleRaid;
+  const rendererUrl=performance.getEntriesByType('resource').map(x=>x.name).find(x=>x.includes('@react-three_fiber'));
+  window.__renderer= (await import(rendererUrl))._roots.get(document.querySelector('canvas')).store;
+});
+const seed = await page.evaluate(() => {
+  const s = window.__store; const old = s.getState();
+  const islands={...old.islands,island_meadow:{...old.islands.island_meadow,tier:4,gridSize:12},island_flower:{...old.islands.island_flower,unlocked:true,tier:3},island_tropical:{...old.islands.island_tropical,unlocked:true,tier:3}};
+  s.setState({ coins: 50000, level: 8, xp: 10000, islands, inventory: { ...old.inventory, apple: 5, orange: 5, coconut: 5, peach: 30, fertilizer: 3, wool: 40, milk: 25, egg: 25, truffle: 25, alpaca_wool: 25, dewdrop: 25, golden_egg: 2, golden_wool: 2, golden_milk: 2, golden_truffle: 2 }, animals: [], workers: [], activeModal: null, phase2Panel: null, offlinePirateMode: 'cozy', survival: { ...old.survival, islandFoundedAt: Date.now(), hearthHp: 200, fallen: false }, stats: { ...old.stats, piratesDefeated: 6 }, pirateRaid: { ...old.pirateRaid, phase: 'peace', nextEligibleAt: Date.now()+3600000 } });
+  const animalPositions=[[6.5,3.5],[7.5,4.5],[8.5,5.5],[9.5,6.5],[9.5,8.5],[7.5,8.5]];window.__animalPositions=animalPositions;
+  s.getState().openPhase2Panel('animals');
+  return { level: s.getState().level, modal: s.getState().activeModal };
+});
+if (seed.modal !== 'phase2') throw new Error('Phase 2 scene panel did not open');
+const dialog = page.getByRole('dialog', { name: /海岛经营/ }); await dialog.waitFor();
+const species = [['chicken','走地小鸡','apple'],['sheep','绵羊','orange'],['cow','奶牛','apple'],['pig','松露小猪','coconut'],['alpaca','云朵羊驼','peach'],['deer','星光梅花鹿','peach']];
+for (const [, name] of species) {
+  const card = dialog.locator('.p2-animal-card').filter({ hasText: name });
+  await card.locator('button').last().click();
+}
+const purchases = await page.evaluate(() => {const s=window.__store;s.setState({animals:s.getState().animals.map((a,i)=>({...a,x:window.__animalPositions[i][0],z:window.__animalPositions[i][1]}))});return s.getState().animals.map(a=>a.species).sort();});
+if (JSON.stringify(purchases) !== JSON.stringify(species.map(x=>x[0]).sort())) throw new Error('Six species purchase UI mismatch ' + JSON.stringify(purchases));
+for (const [id,,fruit] of species) {
+  const result = await page.evaluate(({id,fruit}) => { const s=window.__store.getState(); const animal=s.animals.find(a=>a.species===id); return {id,found:!!animal,fed:animal ? s.feedAnimalFruit(animal.id,fruit):false,golden:!!window.__store.getState().animals.find(a=>a.species===id).goldenNextProduce}; }, {id,fruit});
+  if (!result.fed || !result.golden) throw new Error('Favorite fruit golden guarantee failed: '+JSON.stringify(result));
+}
+const grooming = await page.evaluate(() => { const s=window.__store; const a=s.getState().animals[0]; const before=s.getState().inventory.fertilizer; const ok=s.getState().groomAnimal(a.id); const after=s.getState(); return {ok,fertilizer:after.inventory.fertilizer-before,clean:after.animals.find(x=>x.id===a.id).cleanliness}; });
+if (!grooming.ok || grooming.fertilizer !== 1 || grooming.clean !== 100) throw new Error('Groom interaction failed '+JSON.stringify(grooming));
+await page.getByRole('tab',{name:/果园/}).click();
+for (const name of ['红苹果树','甜香橙树','金椰果树','黄金桃树']) {
+ const card=dialog.locator('.p2-tree-card').filter({hasText:name}); await card.locator('button').click();
+}
+const orchard = await page.evaluate(() => { const s=window.__store; const types=['apple_tree','orange_tree','coconut_tree','golden_peach_tree']; const results=types.map((type,i)=>s.getState().plantOrchard(type,i+1,2)); const plots=Object.values(s.getState().islands.island_meadow.orchardPlots); const watered=s.getState().waterOrchard('1,2'); s.setState({inventory:{...s.getState().inventory,fertilizer:5}}); const fertilized=s.getState().fertilizeOrchard('1,2'); const p=s.getState().islands.island_meadow.orchardPlots['1,2']; s.setState({islands:{...s.getState().islands,island_meadow:{...s.getState().islands.island_meadow,orchardPlots:{...s.getState().islands.island_meadow.orchardPlots,'1,2':{...p,stage:'fruiting',readyFruits:2,readyGoldenFruits:1}}}}}); const appleBefore=s.getState().inventory.apple; const harvested=s.getState().harvestOrchard('1,2'); return {results,plots:plots.map(p=>p.treeType),watered,fertilized,harvested,apple:s.getState().inventory.apple-appleBefore,golden:s.getState().inventory.golden_apple}; });
+if(orchard.results.some(x=>!x)||orchard.plots.length!==4||!orchard.watered||!orchard.fertilized||!orchard.harvested||orchard.apple!==1||orchard.golden!==1) throw new Error('Orchard cycle failed '+JSON.stringify(orchard));
+const forge=await page.evaluate(()=>{const s=window.__store; s.getState().selectBuildItem('smithy'); return s.getState().placeStructure(6,6)}); if(!forge)throw new Error('Smithy placement failed');
+await page.getByRole('tab',{name:/人员/}).click();
+for (const name of ['牧场牧工','果园园丁','护岛卫兵']) { const row=dialog.locator('.p2-role-row').filter({hasText:name}); if(await row.count()) await row.locator('button').click(); }
+await dialog.getByRole('button',{name:/打造.*120/}).click();
+const workerResult=await page.evaluate(()=>{const s=window.__store.getState();return {workers:s.workers.map(w=>w.role),equipment:s.equipmentBag.length};});
+if(workerResult.workers.length!==3||workerResult.equipment!==1) throw new Error('Worker recruitment/equipment crafting missing '+JSON.stringify(workerResult));
+await dialog.getByRole('combobox',{name:'武器'}).selectOption({label:'橡木牧羊杖'});
+const equipped=await page.evaluate(()=>window.__store.getState().workers.some(w=>w.equipment.weapon)); if(!equipped)throw new Error('Equipment UI did not equip the rancher');
+await page.waitForTimeout(600);
+const workerAI=await page.evaluate(async()=>{const store=window.__store;const {simulateGame}=await import('/src/engine/simulation.ts');const s=store.getState();let current={...s,animals:s.animals.map((a,i)=>({...a,cleanliness:i===0?10:100,readyProduceCount:0})),islands:{...s.islands,island_meadow:{...s.islands.island_meadow,orchardPlots:Object.fromEntries(Object.entries(s.islands.island_meadow.orchardPlots).map(([key,p])=>[key,{...p,wateredUntil:0,readyFruits:0}]))}}};const before=current.workers.map(w=>[w.x,w.z]);for(let i=0;i<80;i++)current=simulateGame(current,.25,Date.now()+i*250,()=>.9);store.setState(current);return {before,after:current.workers.map(w=>[w.x,w.z]),groomed:current.animals[0].cleanliness>90,watered:Object.values(current.islands.island_meadow.orchardPlots).some(p=>p.wateredUntil>Date.now())};});if(!workerAI.groomed||!workerAI.watered)throw new Error('Worker autonomous care failed '+JSON.stringify(workerAI));
+const wood=await page.evaluate(()=>({ok:true,type:window.__store.getState().islands.island_meadow.structures['6,6']?.type}));
+if(!wood.ok||wood.type!=='smithy')throw new Error('Forge placement missing '+JSON.stringify(wood));
+await dialog.getByRole('tab',{name:'岛屿'}).click(); await dialog.getByRole('button',{name:/雪松冰原岛/}).click(); const snowButton=dialog.locator('.p2-wide-action'); if(await snowButton.isDisabled())throw new Error('Cedar island checklist unexpectedly blocked: '+await dialog.locator('.p2-checklist').innerText()); await snowButton.click(); const snowUnlocked=await page.evaluate(()=>window.__store.getState().islands.island_snow.unlocked); if(!snowUnlocked)throw new Error('Cedar snow island purchase failed');
+const modes=[];
+for(const mode of ['cozy','normal','danger']){
+ const result=await page.evaluate((mode)=>{const s=window.__store.getState(); const state={...s,offlinePirateMode:mode,pirateRaid:{...s.pirateRaid,effectiveMode:mode,targetIslandId:'island_meadow'},survival:{...s.survival,fallen:false,hearthHp:200},animals:s.animals.slice(0,3).map((a,i)=>({...a,id:'raid-'+i,readyProduceCount:0})),workers:[],islands:{...s.islands,island_meadow:{...s.islands.island_meadow,structures:{'6,6':{type:'smithy',placedAt:Date.now()}},damagedCells:{},memorials:[]}}}; const next=window.__settleRaid(state,'defeated',Date.now(),()=>0);return {mode,report:next.pirateRaid.lastRaidReport,fallen:next.survival.fallen,losses:next.animals.length<state.animals.length};},mode);
+ modes.push(result);
+}
+if(modes[0].report.destroyedStructures!==0||modes[0].report.killedAnimals!==0||modes[0].report.hearthDamage!==0)throw new Error('Cozy raid loss invariant '+JSON.stringify(modes[0]));
+if(modes[2].report.destroyedStructures<1||modes[2].report.killedAnimals<1||modes[2].report.hearthDamage<1)throw new Error('Danger raid loss invariant '+JSON.stringify(modes[2]));
+const beforeCam=await page.evaluate(()=>window.__store.getState().renderMode);
+await dialog.getByRole('tab',{name:/设置/}).click();
+await dialog.getByRole('button',{name:'2.5D 纸片'}).click();
+const billboard=await page.evaluate(()=>window.__store.getState().renderMode);
+await dialog.getByRole('button',{name:'3D 体素'}).click();
+const voxel=await page.evaluate(()=>window.__store.getState().renderMode);
+if(beforeCam!=='voxel3d'||billboard!=='billboard2d'||voxel!=='voxel3d')throw new Error('Render toggle failed');
+await page.waitForTimeout(800);
+const controlsBefore=await page.evaluate(()=>window.__store.getState().cameraFocusTarget);
+await page.evaluate(()=>window.__store.getState().setModal(null));
+await page.evaluate(()=>{const s=window.__store;s.getState().setActiveIsland('island_meadow');s.getState().setMode('interact');s.setState({toasts:[],tutorialDismissed:true});});
+await page.waitForTimeout(2200);
+const rotation=await page.evaluate(async()=>{const r=window.__renderer.getState();const center=r.controls.target.clone();const offset=r.camera.position.clone().sub(center);const samples=[];for(let i=0;i<8;i++){const angle=2*Math.PI*i/8; r.camera.position.set(center.x+offset.x*Math.cos(angle)+offset.z*Math.sin(angle),center.y+offset.y,center.z-offset.x*Math.sin(angle)+offset.z*Math.cos(angle));r.camera.lookAt(center);r.controls.update();await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))); samples.push(r.camera.position.toArray());}return samples;});
+const performanceResult=await page.evaluate(async()=>{const startFrame=window.__renderer.getState().gl.info.render.frame;const started=performance.now();const frames=[];let last=performance.now();const end=last+3000;await new Promise(resolve=>{function frame(at){frames.push(at-last);last=at;if(at<end)requestAnimationFrame(frame);else resolve();}requestAnimationFrame(frame);});const r=window.__renderer.getState();return {renderFps:(r.gl.info.render.frame-startFrame)*1000/(performance.now()-started),fps:1000/(frames.reduce((sum,n)=>sum+n,0)/frames.length),frames:frames.length,drawCalls:r.gl.info.render.calls,triangles:r.gl.info.render.triangles,renderer:r.gl.getContext().getParameter(r.gl.getContext().RENDERER)};});
+const islandTokens=await page.evaluate(()=>{const t=window.__store.getState();return Object.fromEntries(Object.entries(t.islands).map(([id,i])=>[id,{unlocked:i.unlocked,size:i.gridSize}]))});
+if(!islandTokens.island_snow)throw new Error('Snow island state missing');
+await page.screenshot({path:'artifacts/browser-phase2.png',fullPage:true});
+if(performanceResult.renderFps<55)throw new Error('Populated scene renders below 55 FPS: '+JSON.stringify(performanceResult));
+const capacityBefore=await page.evaluate(()=>{const store=window.__store;window.__capacityBackup=store.getState();const s=store.getState(),island=s.islands.island_meadow;const template=s.animals;const animals=Array.from({length:24},(_,i)=>({...template[i%template.length],id:'capacity-animal-'+i,x:1.5+i%10,z:5.5+Math.floor(i/10),readyProduceCount:0}));const orchardTemplates=Object.values(island.orchardPlots);const orchardPlots=Object.fromEntries(Array.from({length:15},(_,i)=>{const key=(i%10+1)+','+(1+Math.floor(i/10));return [key,{...orchardTemplates[i%4],key}];}));const workers=Array.from({length:6},(_,i)=>({...s.workers[i%3],id:'capacity-worker-'+i,x:2+i,z:9,equipment:{}}));store.setState({animals,workers,islands:{...s.islands,island_meadow:{...island,orchardPlots}}});return {animals:animals.length,trees:Object.keys(orchardPlots).length,workers:workers.length};});
+await page.waitForTimeout(1200);
+const capacityPerformance=await page.evaluate(async()=>{const r=window.__renderer.getState(),frame=r.gl.info.render.frame,start=performance.now();await new Promise(resolve=>setTimeout(resolve,2500));return {renderFps:(r.gl.info.render.frame-frame)*1000/(performance.now()-start),drawCalls:r.gl.info.render.calls,triangles:r.gl.info.render.triangles};});
+await page.screenshot({path:'artifacts/browser-phase2-capacity.png',fullPage:true});
+await page.evaluate(()=>window.__store.setState(window.__capacityBackup));
+if(capacityPerformance.renderFps<55)throw new Error('Tier 4 full capacity scene below 55 FPS '+JSON.stringify(capacityPerformance));
+// Exercise live warning, landing, manual defense and recovery through the real panel.
+await page.evaluate(()=>{const s=window.__store;window.__populatedWorld=s.getState();s.setState({workers:[],pirateRaid:{...s.getState().pirateRaid,phase:'peace',nextEligibleAt:Date.now(),lastRaidReport:undefined}});});
+await page.getByRole('complementary',{name:'海盗预警'}).waitFor();
+await page.getByRole('button',{name:'前往迎战',exact:true}).click();
+await dialog.locator('.p2-raid-alert').waitFor();
+const warning=await page.evaluate(()=>window.__store.getState().pirateRaid.phase);
+await page.evaluate(()=>{const s=window.__store;s.setState({pirateRaid:{...s.getState().pirateRaid,warningEndsAt:Date.now()-10,raidEndsAt:Date.now()+45000,lastAttackAt:0}});});
+await page.waitForFunction(()=>window.__store.getState().pirateRaid.phase==='raiding');
+for(let i=0;i<24;i++){const attack=dialog.getByRole('button',{name:'弹弓攻击',exact:true});if(!(await attack.count()))break;await attack.first().click();await page.waitForTimeout(370);}
+await dialog.getByRole('heading',{name:'最近战报 · 防守成功',exact:true}).waitFor();
+const liveDefense=await page.evaluate(()=>({phase:window.__store.getState().pirateRaid.phase,report:window.__store.getState().pirateRaid.lastRaidReport}));
+if(warning!=='warning'||liveDefense.phase!=='victory')throw new Error('Live player defense failed');
+await page.evaluate(()=>{const store=window.__store,s=store.getState(),plot=s.islands.island_meadow.orchardPlots['1,2'];const state={...s,offlinePirateMode:'danger',survival:{...s.survival,hearthHp:100,fallen:false},pirateRaid:{...s.pirateRaid,phase:'raiding',effectiveMode:'danger',targetIslandId:'island_meadow',lastRaidReport:undefined},islands:{...s.islands,island_meadow:{...s.islands.island_meadow,structures:{'6,6':{type:'fence',placedAt:Date.now()}},orchardPlots:{'1,2':plot},damagedCells:{},memorials:[]}}};store.setState(window.__settleRaid(state,'defeated',Date.now(),()=>0));});
+await dialog.locator('.p2-repair-row').first().waitFor();
+const repairBefore=await page.evaluate(()=>({coins:window.__store.getState().coins,damage:Object.keys(window.__store.getState().islands.island_meadow.damagedCells).length,memorials:window.__store.getState().islands.island_meadow.memorials.length}));
+await dialog.getByRole('button',{name:'修复 · 4',exact:true}).click();
+await dialog.getByRole('button',{name:'修复 · 48',exact:true}).click();
+await dialog.getByRole('button',{name:'清理',exact:true}).click();
+const repaired=await page.evaluate(()=>{const s=window.__store.getState(),island=s.islands.island_meadow;return {coins:s.coins,structure:island.structures['6,6']?.type,tree:island.orchardPlots['1,2']?.treeType,damage:Object.keys(island.damagedCells).length,memorials:island.memorials.length};});
+if(repairBefore.damage!==2||repairBefore.memorials!==1||repaired.coins!==repairBefore.coins-52||repaired.structure!=='fence'||repaired.tree!=='apple_tree'||repaired.damage||repaired.memorials)throw new Error('Repair UI failed '+JSON.stringify({repairBefore,repaired}));
+const clearedStump=await page.evaluate(()=>{const store=window.__store,s=store.getState(),island=s.islands.island_meadow,orchard=island.orchardPlots['1,2'];store.setState({islands:{...s.islands,island_meadow:{...island,structures:{...island.structures,'3,7':{type:'tree_stump_damaged',placedAt:Date.now()}},damagedCells:{...island.damagedCells,'3,7':{originalType:'tree_stump_damaged',damagedAt:Date.now(),orchard:{...orchard,key:'3,7'}}}}}});return {before:s.coins};});
+await dialog.getByRole('button',{name:'清理残桩',exact:true}).click();
+const stumpRecovery=await page.evaluate(()=>{const store=window.__store,s=store.getState();const clear=!s.islands.island_meadow.structures['3,7']&&!s.islands.island_meadow.damagedCells['3,7'];const unchanged=s.coins;const replanted=s.plantOrchard('apple_tree',3,7);return {clear,unchanged,replanted};});
+if(!stumpRecovery.clear||!stumpRecovery.replanted||stumpRecovery.unchanged!==clearedStump.before)throw new Error('Stump clear and replant failed '+JSON.stringify(stumpRecovery));
+await dialog.getByRole('tab',{name:'仓库',exact:true}).click();
+await dialog.getByRole('heading',{name:/海岛图鉴 · 护岛勋章/}).waitFor();
+const collection=await page.evaluate(()=>window.__store.getState().collection);
+if(!collection||collection.medals<1||collection.blueprints.length!==2||collection.discovered.length<6)throw new Error('Collection and blueprint unlock missing '+JSON.stringify(collection));
+await page.screenshot({path:'artifacts/browser-phase2-collection.png',fullPage:true});
+await dialog.getByRole('tab',{name:'海盗',exact:true}).click();
+await dialog.getByRole('button',{name:'维修灯塔',exact:true}).click();
+if(!(await dialog.getByRole('button',{name:'维修灯塔',exact:true}).isDisabled()))throw new Error('Lighthouse did not repair to full');
+await page.screenshot({path:'artifacts/browser-phase2-repair.png',fullPage:true});
+const rebuildBefore=await page.evaluate(()=>({level:window.__store.getState().level,xp:window.__store.getState().xp}));
+await page.evaluate(()=>{const store=window.__store,s=store.getState();store.setState(window.__settleRaid({...s,survival:{...s.survival,hearthHp:1},pirateRaid:{...s.pirateRaid,phase:'raiding',lastRaidReport:undefined}},'defeated',Date.now(),()=>0));});
+await dialog.getByRole('button',{name:'扬帆重建',exact:true}).click();
+const rebuilt=await page.evaluate(()=>{const s=window.__store.getState();return {coins:s.coins,level:s.level,xp:s.xp,fallen:s.survival.fallen,falls:s.survival.fallsCount,hp:s.survival.hearthHp,animals:s.animals.length};});
+if(rebuilt.coins!==500||rebuilt.level!==rebuildBefore.level||rebuilt.xp!==rebuildBefore.xp||rebuilt.fallen||rebuilt.falls!==1||rebuilt.hp!==200||rebuilt.animals!==0)throw new Error('Offline rebuild failed '+JSON.stringify(rebuilt));
+await page.evaluate(()=>{window.__store.setState(window.__populatedWorld);window.__store.getState().setModal(null);});
+await page.setViewportSize({width:390,height:844});
+await page.waitForTimeout(600);
+const mobileDock=await page.locator('.dock-button').evaluateAll(buttons=>buttons.map(b=>({y:b.getBoundingClientRect().top,left:b.getBoundingClientRect().left,right:b.getBoundingClientRect().right})));
+if(mobileDock.length!==6||Math.max(...mobileDock.map(b=>b.y))-Math.min(...mobileDock.map(b=>b.y))>3||mobileDock.some(b=>b.left<0||b.right>390))throw new Error('Six-key mobile dock overflow '+JSON.stringify(mobileDock));
+await page.screenshot({path:'artifacts/browser-phase2-mobile.png',fullPage:true});
+const report={capacity:{...capacityBefore,...capacityPerformance},collection,stumpRecovery,liveDefense,repair:{before:repairBefore,after:repaired},rebuilt,mobileDock,seed,species:purchases,favorites:'6/6 guaranteed next golden produce',grooming,orchard,workerResult,workerAI,smithy:wood,equipped,snowUnlocked,rotation,performance:performanceResult,modes,billboard,voxel,islands:islandTokens,consoleErrors:errors,failedRequests:failed};
+await writeFile('artifacts/browser-phase2-report.json',JSON.stringify(report,null,2));
+console.log(JSON.stringify(report,null,2));await browser.close();
+if(errors.length||failed.length||modes[0].report.destroyedStructures||!modes[2].report.destroyedStructures)process.exitCode=1;

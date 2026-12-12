@@ -1,0 +1,1741 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-12T02:22:07.380Z",
+  "assetDirectory": "public/assets",
+  "assetCount": 172,
+  "manifestAssetCount": 145,
+  "files": [
+    {
+      "path": "icons/icon_alpaca_wool.png",
+      "bytes": 12801,
+      "sha256": "801aa6fc749878d7c10adab42b916a1e1f514beb666d565fa71603f252bd4d12"
+    },
+    {
+      "path": "icons/icon_apple.png",
+      "bytes": 12603,
+      "sha256": "15f67b9b29a0fb735eb79ef3e61531627aa9fec1bd14e8fee1a9d2bbfe7012e9"
+    },
+    {
+      "path": "icons/icon_brush.png",
+      "bytes": 16546,
+      "sha256": "3a8900250b66d5dfa5bd5dd8ea7adb946858a77bbf9116b839007e1dc872d1c8"
+    },
+    {
+      "path": "icons/icon_chest.png",
+      "bytes": 21407,
+      "sha256": "b121c2465135926eac93986c227f199de617b07997755749ebe5df788a72d493"
+    },
+    {
+      "path": "icons/icon_coconut.png",
+      "bytes": 14076,
+      "sha256": "8836efcf5571dc8742ed3fb19fdc18aa89191cef4297849cedb21730e348a079"
+    },
+    {
+      "path": "icons/icon_coin.png",
+      "bytes": 16177,
+      "sha256": "f7d2f6cd485ccf455354976ba527e5533942b07f88d008beaab41ae9691c372c"
+    },
+    {
+      "path": "icons/icon_crook.png",
+      "bytes": 7206,
+      "sha256": "ce68f49b5163dab74a063afbba1ca519cbce8b389e196cf8186ad1192e3c6c98"
+    },
+    {
+      "path": "icons/icon_dewdrop.png",
+      "bytes": 10513,
+      "sha256": "1a5a9f0d70b83ac68667fb96d19f55b287156a1d4b76eeb403e7e5940031b4d3"
+    },
+    {
+      "path": "icons/icon_egg.png",
+      "bytes": 10856,
+      "sha256": "7d61f3cb9e30cd380072c30b4bb3033ff6d55c68960bd70bcf6fc2d38afd9cc4"
+    },
+    {
+      "path": "icons/icon_fence.png",
+      "bytes": 12720,
+      "sha256": "0d6b6ca1c0ddac0acc4e4cd08a2ee136ff4c5a688d729e8c28a33c31dea069fd"
+    },
+    {
+      "path": "icons/icon_fertilizer.png",
+      "bytes": 17793,
+      "sha256": "cf8454108e50f649b8da5dba460000246d0634ce7c1e68434e40637de3b87862"
+    },
+    {
+      "path": "icons/icon_fire_damage.png",
+      "bytes": 10884,
+      "sha256": "c7fe6b30a864d66d8a11f8860677f4fec263307b2421b1b559c5ea3dd766f8ff"
+    },
+    {
+      "path": "icons/icon_hat.png",
+      "bytes": 14317,
+      "sha256": "f995abb1b72800b0dde99370a7f7db07b535caa669849f08ac05e1af55c445e8"
+    },
+    {
+      "path": "icons/icon_hay.png",
+      "bytes": 11851,
+      "sha256": "bb58769d60f987ad99b1a77fd9bc1b297ab9aa42724dde12a063d0f17ee93a2a"
+    },
+    {
+      "path": "icons/icon_hourglass.png",
+      "bytes": 14913,
+      "sha256": "893e15e015ee332ba0ac78adfc5136d30f098287751a22cdb893cd6155e99037"
+    },
+    {
+      "path": "icons/icon_map.png",
+      "bytes": 10902,
+      "sha256": "c7507bbf31bed6d053cbe2d9544cd0b925ea401d8e49df7d68669d36577a369f"
+    },
+    {
+      "path": "icons/icon_milk.png",
+      "bytes": 9265,
+      "sha256": "07980ffac4bd429259864ca1090ab331b756bcd5d6467a0be5489134643ffb5e"
+    },
+    {
+      "path": "icons/icon_mode_cozy.png",
+      "bytes": 19244,
+      "sha256": "f5e87ae4edd7fd1448d44e46b0167c5c4ad7654dbd7d4af9abaa37474c5428e0"
+    },
+    {
+      "path": "icons/icon_mode_danger.png",
+      "bytes": 15634,
+      "sha256": "bc303ca4eed334f37d6abb652f30cda751760158a2d9c847fb7ce70cf2046508"
+    },
+    {
+      "path": "icons/icon_mode_normal.png",
+      "bytes": 19487,
+      "sha256": "d60d5bcca5f752db07d4e801d002ec92d297c83f4041be7fc873240be19b4d6f"
+    },
+    {
+      "path": "icons/icon_orange.png",
+      "bytes": 12457,
+      "sha256": "ef2997f4dc612cbb3159c13e2b90eba8e6b46e99981ec8bfcb5f613aa172dbcb"
+    },
+    {
+      "path": "icons/icon_peach.png",
+      "bytes": 12220,
+      "sha256": "f901697da0f15ef3db1d842c9837265fa0a3d6ed3ac5f900a5f2c357b3d3b243"
+    },
+    {
+      "path": "icons/icon_repair_hammer.png",
+      "bytes": 10028,
+      "sha256": "4832313ad9f0dd3f154da0f75370fe29864e482aba2a678806e096a3254a4bf4"
+    },
+    {
+      "path": "icons/icon_shield.png",
+      "bytes": 22120,
+      "sha256": "6ad098de69bb1e2791742e2cff55e636263d5274029c36c8b4fbc1bb60fd09e9"
+    },
+    {
+      "path": "icons/icon_skull_cross.png",
+      "bytes": 15648,
+      "sha256": "41cf632e6c1f655f9163a9eed612a23c92778912a4459e46404f2c41f1e4d7fc"
+    },
+    {
+      "path": "icons/icon_sword.png",
+      "bytes": 7796,
+      "sha256": "28d817739e559f93a5dd186fa61aa0ce32aa96278b4c5165315a6764e13c158b"
+    },
+    {
+      "path": "icons/icon_truffle.png",
+      "bytes": 13341,
+      "sha256": "9ee20f7385d15a60536c62b809a7b83c4af078cbf92c050433caa577a143d784"
+    },
+    {
+      "path": "icons/icon_warning_bell.png",
+      "bytes": 12974,
+      "sha256": "10f1c73292441f259bbe01f58dcddf375c52d22ccd3dd90ed89b75740f5465be"
+    },
+    {
+      "path": "icons/icon_watercan.png",
+      "bytes": 13576,
+      "sha256": "898b7259c5e0dbc7e486369ed0c18c22f330d322b0aeadb87e4df65552800ffe"
+    },
+    {
+      "path": "icons/icon_wool.png",
+      "bytes": 14162,
+      "sha256": "dd83a375d8abb48d5a09b937fec1952e24ef134f5c4193130d10934dff42fddd"
+    },
+    {
+      "path": "raw/anim_cow_multiview.jpg",
+      "bytes": 1428148,
+      "sha256": "8780ac63119198d401ba8f6d2e64e972ec6fadfd66be06e2809c01b463ea9b61"
+    },
+    {
+      "path": "raw/anim_guard_multiview.jpg",
+      "bytes": 1840867,
+      "sha256": "bddf39314422864d4414a54ac29d5883f2c4457b5ccb063750a1f113fed5d235"
+    },
+    {
+      "path": "raw/anim_rancher_multiview.jpg",
+      "bytes": 1859452,
+      "sha256": "3297ce600204fece9c6db93a2ae8e5e95b569c879a11195dc11ce4121ac46d41"
+    },
+    {
+      "path": "raw/anim_sheep_multiview.jpg",
+      "bytes": 1561941,
+      "sha256": "468576abbb2acd90b5815de3d7199665627b1077cbb532438bae23b9125feeca"
+    },
+    {
+      "path": "raw/icons_equipment_misc.jpg",
+      "bytes": 1268242,
+      "sha256": "e02ad30835bc8d22b76e4f28543a51a4d9e12ae057a108c9dcefddb97831e38f"
+    },
+    {
+      "path": "raw/icons_items_sheet.jpg",
+      "bytes": 1026363,
+      "sha256": "349e3d45a21c56fd9cfe6304e2c37972b8949a91a08dee394a2f72bdbeaa8476"
+    },
+    {
+      "path": "raw/icons_produce_fruits.jpg",
+      "bytes": 1139167,
+      "sha256": "87e963a77e79afa462b86af99b12faf708b668ec1158f2fd65260327283648a5"
+    },
+    {
+      "path": "raw/icons_survival_modes.jpg",
+      "bytes": 489114,
+      "sha256": "066bb8c11df4b212220e7b407a2aa55dff3dc4bde001addab64a25061658109b"
+    },
+    {
+      "path": "raw/sprite_alpaca_sheet.jpg",
+      "bytes": 1518583,
+      "sha256": "f27c584621604e94ac6da3bfc946da412c930d1753bda8a05168531d80afaa38"
+    },
+    {
+      "path": "raw/sprite_chicken_sheet.jpg",
+      "bytes": 1185670,
+      "sha256": "0bb1c5198f516c05bd8a588a2b64d126d313a30d95dda8ce7a8b63e7b33ee602"
+    },
+    {
+      "path": "raw/sprite_cow_sheet.jpg",
+      "bytes": 1136834,
+      "sha256": "65b2794aa49e0e75c3e475b3c61df948f2597a6c89df927b5633fec5b712bb84"
+    },
+    {
+      "path": "raw/sprite_deer_sheet.jpg",
+      "bytes": 1326440,
+      "sha256": "ee8f3eb2c3c692bee9fb2d0bdc1952896ae707ab8689fbadf8c2d277408a0e50"
+    },
+    {
+      "path": "raw/sprite_merchant_ship.jpg",
+      "bytes": 1788886,
+      "sha256": "5c308fb52e69212bd1ef1158e1d975c635d690bf953df14a2710ea3f97c05fdb"
+    },
+    {
+      "path": "raw/sprite_nature_sheet.jpg",
+      "bytes": 1375695,
+      "sha256": "e2b3b37795e840138d8e68b386f99b36ac0eee17012526b3182408db43c9367a"
+    },
+    {
+      "path": "raw/sprite_orchard_stages.jpg",
+      "bytes": 1570000,
+      "sha256": "475b6b0797a334fa60291f523bc5c300ba1a0bcb20b4f237e01df46503f06778"
+    },
+    {
+      "path": "raw/sprite_orchard_trees.jpg",
+      "bytes": 1883514,
+      "sha256": "1084ec58f918a387e3d0b55d17e0c2bef5ec8c1f18b8254502130117c7bee772"
+    },
+    {
+      "path": "raw/sprite_pig_sheet.jpg",
+      "bytes": 1150780,
+      "sha256": "b6322abab3674dedeb1fd39c264f4ae106f418756965da1b8710e0719403c12f"
+    },
+    {
+      "path": "raw/sprite_pirates_sheet.jpg",
+      "bytes": 1907325,
+      "sha256": "67ac21691c78e5f68fdd13c618e1d5ba9475460e24984297eb207fa3113804b2"
+    },
+    {
+      "path": "raw/sprite_props_merchant.jpg",
+      "bytes": 1834553,
+      "sha256": "925aa151337e3ebf2c6f769066c874621fede75f5d94fc018c47d8ba0a3136d3"
+    },
+    {
+      "path": "raw/sprite_raid_damage_sheet.jpg",
+      "bytes": 522518,
+      "sha256": "75c5d0675d96d9582f319b16bef4d9b425e948de0a7299deb3628ca51da037e8"
+    },
+    {
+      "path": "raw/sprite_sheep_sheet.jpg",
+      "bytes": 1175161,
+      "sha256": "748da0b7910179110c1dd2b9e385e2839964e8bec7d220efd2c7ce0765ab8164"
+    },
+    {
+      "path": "raw/sprite_workers_sheet.jpg",
+      "bytes": 2024534,
+      "sha256": "48035639d245d1c8e0ccd89e1e6e8c6a2193dc3072bf76f3c869c4f55429a7d2"
+    },
+    {
+      "path": "raw/tile_grass.jpg",
+      "bytes": 2476640,
+      "sha256": "c57f2c16c3eee46f4721c8ca633cc6760b9caea753625b1d6228489f1579f8c1"
+    },
+    {
+      "path": "raw/tile_sand_cliff_atlas.jpg",
+      "bytes": 3338369,
+      "sha256": "5e9d7142af64e0d2342152e767b66f97e94a7e28ff68d2fa352b6395c6a3098c"
+    },
+    {
+      "path": "raw/tile_snow_ice.jpg",
+      "bytes": 1796511,
+      "sha256": "1c7634c3a63dddcf72f247b508e4f13ca6ef8217296f0f5ba1ab5adfe4af1735"
+    },
+    {
+      "path": "raw/tile_water_caustics.jpg",
+      "bytes": 2770616,
+      "sha256": "e96d240759e98140848884c16df832420b9fb7c72c168781523ba4897e591d12"
+    },
+    {
+      "path": "raw/tile_wood_plank.jpg",
+      "bytes": 2004927,
+      "sha256": "625484d4f5bc74a6440944d3a01bfa6d8d74ce7a4cbe2856cdb56a588d96b86b"
+    },
+    {
+      "path": "sprites/anim/cow/atlas_4x3.png",
+      "bytes": 344216,
+      "sha256": "6f33c63525091807550fa5f572f48ddb7a13cf5fd405f016ad1e5848ebcbf1f3"
+    },
+    {
+      "path": "sprites/anim/cow/back_walk_0.png",
+      "bytes": 26114,
+      "sha256": "90f2f76e2b9ce0fa97907fcd37cfaad4a9da3c3121a0e20ca37b522512e6c654"
+    },
+    {
+      "path": "sprites/anim/cow/back_walk_1.png",
+      "bytes": 26734,
+      "sha256": "e2dd1e461515c84c45a9ebbc80e6ee00033608759783fed972bace7dce5a89e3"
+    },
+    {
+      "path": "sprites/anim/cow/back_walk_2.png",
+      "bytes": 26712,
+      "sha256": "5e5aafb6d3afe5c64f1a4d29b62a2696ea4b472f5523e632b8fa748ecae5634e"
+    },
+    {
+      "path": "sprites/anim/cow/back_walk_3.png",
+      "bytes": 26181,
+      "sha256": "bde920ad728b100bac88cc6665915e4067e349d3499f88f5d059eed0951ca2b2"
+    },
+    {
+      "path": "sprites/anim/cow/front_walk_0.png",
+      "bytes": 25618,
+      "sha256": "6a3b276610bd777465ee6ae4b7a6c531c5e9e2d122891d54624fe627f0c659e9"
+    },
+    {
+      "path": "sprites/anim/cow/front_walk_1.png",
+      "bytes": 24986,
+      "sha256": "34e7b13dc8030233ef1bedeaff6a1f4a7e4f25f796e093b7034fcf227b50a0d8"
+    },
+    {
+      "path": "sprites/anim/cow/front_walk_2.png",
+      "bytes": 24877,
+      "sha256": "13c1f4b6b7380e156f31d5d9023deb7a924c70b61a2f7a551bb1fbf4314d6b1f"
+    },
+    {
+      "path": "sprites/anim/cow/front_walk_3.png",
+      "bytes": 25500,
+      "sha256": "e7cfdd66d65cde9ad6c32cecada9720447822d5ca1fc4936ae6c4300ff58de0e"
+    },
+    {
+      "path": "sprites/anim/cow/side_walk_0.png",
+      "bytes": 35687,
+      "sha256": "a3b074c5403cdb3ca218a8567f0498c6f8b59f0c924b30af84c2300921e1a710"
+    },
+    {
+      "path": "sprites/anim/cow/side_walk_1.png",
+      "bytes": 36092,
+      "sha256": "bd2f92335bb6ee9327ab2f6fa0f54a478e2c14776170180378c61084bbb7c4e1"
+    },
+    {
+      "path": "sprites/anim/cow/side_walk_2.png",
+      "bytes": 35697,
+      "sha256": "0346175c3312bcc6b1c9e3eae408d449d45ff9635bd9113f821f2bcc947fbc34"
+    },
+    {
+      "path": "sprites/anim/cow/side_walk_3.png",
+      "bytes": 35903,
+      "sha256": "dbbb603ff9805c3f2774db8f1bda619db8388388e7bdf94264294f7f5f29fe28"
+    },
+    {
+      "path": "sprites/anim/guard/atlas_4x3.png",
+      "bytes": 611929,
+      "sha256": "6fcf99cd5f430cfca184e314d642467001913e188f2a21d4597830e1f50b963c"
+    },
+    {
+      "path": "sprites/anim/guard/back_walk_0.png",
+      "bytes": 48036,
+      "sha256": "8658304ae2f2e7c885911ece3ee32c1801ac945094d36fe033bb2856eecb8f05"
+    },
+    {
+      "path": "sprites/anim/guard/back_walk_1.png",
+      "bytes": 48084,
+      "sha256": "33f07b9b9dab52edb2b904a62c623553678fafec2d87eb11a29c2cb6f545f0dc"
+    },
+    {
+      "path": "sprites/anim/guard/back_walk_2.png",
+      "bytes": 45313,
+      "sha256": "b7c1b47642d0f9f22a5f46a1eb7864b12b5b181951c9a2a0e757671e3426703d"
+    },
+    {
+      "path": "sprites/anim/guard/back_walk_3.png",
+      "bytes": 48228,
+      "sha256": "d47b4f6ff805b380655b88cf1d0521209825cba91bfcdcd4ba3bb9ba5b4d1f17"
+    },
+    {
+      "path": "sprites/anim/guard/front_walk_0.png",
+      "bytes": 55734,
+      "sha256": "00ff2e8eea12a6780332002416e984c965bf1396be208aebe9ecdeeb748e4f28"
+    },
+    {
+      "path": "sprites/anim/guard/front_walk_1.png",
+      "bytes": 55590,
+      "sha256": "cd6838f905d48b7650e819b9c2a58365cb411699db2d3343f287f91c3d02b658"
+    },
+    {
+      "path": "sprites/anim/guard/front_walk_2.png",
+      "bytes": 56234,
+      "sha256": "2303c479377188b553e8219055718ea04b777f673635d642647bec3002d5cb7f"
+    },
+    {
+      "path": "sprites/anim/guard/front_walk_3.png",
+      "bytes": 54384,
+      "sha256": "725b12aef82bed22101d1da09c0e330c7b1349a0aebbc3c240b29d7ce4c80598"
+    },
+    {
+      "path": "sprites/anim/guard/side_walk_0.png",
+      "bytes": 51501,
+      "sha256": "5121f3b4e2508814b0fa7557c252ec7ce58c6128fe924a9670d36813f4b92b73"
+    },
+    {
+      "path": "sprites/anim/guard/side_walk_1.png",
+      "bytes": 52079,
+      "sha256": "1dfa8dd67b86e51ab498947b332db8045a15d4599aef53e426a4a54da0523b8c"
+    },
+    {
+      "path": "sprites/anim/guard/side_walk_2.png",
+      "bytes": 50004,
+      "sha256": "e304774320b683d25744565b19acff94fc32178c206621bc5f873cd3c8e289c1"
+    },
+    {
+      "path": "sprites/anim/guard/side_walk_3.png",
+      "bytes": 51851,
+      "sha256": "2876c23eec4cddaad7386241e6cba069964f3f1677c3c3d437b1c7f3ce0f9b3e"
+    },
+    {
+      "path": "sprites/anim/rancher/atlas_4x3.png",
+      "bytes": 581892,
+      "sha256": "f09d01fb5c578d02bfc053965afad0be82370e5e6ecfeb6d59b67d885f01cb67"
+    },
+    {
+      "path": "sprites/anim/rancher/back_walk_0.png",
+      "bytes": 49632,
+      "sha256": "087f9a828bbb639ac52d45031f1697ada501cbe7f5346b0262f3415229bee1ee"
+    },
+    {
+      "path": "sprites/anim/rancher/back_walk_1.png",
+      "bytes": 49952,
+      "sha256": "568bed5aa65f3c792502240daa72675930ab18d48d7ef91aabaa488612b92882"
+    },
+    {
+      "path": "sprites/anim/rancher/back_walk_2.png",
+      "bytes": 49653,
+      "sha256": "7f7f644adce83cf8f5387ab2ba48d8c47c8760c3260d407ab381e555369d6a5d"
+    },
+    {
+      "path": "sprites/anim/rancher/back_walk_3.png",
+      "bytes": 50060,
+      "sha256": "7e727438c3b6e6c44a433922471e0cdf618574f8b6bd82361df82812dae22ae5"
+    },
+    {
+      "path": "sprites/anim/rancher/front_walk_0.png",
+      "bytes": 50754,
+      "sha256": "a15d635797e038e6a61eda559a4210eb595009ef4e055dd7bc3f7a80ab5a73a0"
+    },
+    {
+      "path": "sprites/anim/rancher/front_walk_1.png",
+      "bytes": 50494,
+      "sha256": "bc56410254f92d9ee9798d823a9aa01a65726ae1094ea614ff9038516153731c"
+    },
+    {
+      "path": "sprites/anim/rancher/front_walk_2.png",
+      "bytes": 50984,
+      "sha256": "49ff0a8f39d36e4fbae705a4eeb2e61053e415fe8529ec244fdbf16d71f033d1"
+    },
+    {
+      "path": "sprites/anim/rancher/front_walk_3.png",
+      "bytes": 50453,
+      "sha256": "33296f1ca6d62e6acbcf29545dcf0589fad89b987ec30d2b65bb56e4124398c3"
+    },
+    {
+      "path": "sprites/anim/rancher/side_walk_0.png",
+      "bytes": 48139,
+      "sha256": "3d8a67c901c725be23479afe12c95407f1a950718f9daa9791c8d091327adaa1"
+    },
+    {
+      "path": "sprites/anim/rancher/side_walk_1.png",
+      "bytes": 44914,
+      "sha256": "2116f2353b39cc55e63d3a8f6591811e37f8d813f4e38db0cb026856093eb156"
+    },
+    {
+      "path": "sprites/anim/rancher/side_walk_2.png",
+      "bytes": 47723,
+      "sha256": "c45ef6680fe935c4f0d42ad38c749c923f4ec4e0ca0528a8230528c672e11c82"
+    },
+    {
+      "path": "sprites/anim/rancher/side_walk_3.png",
+      "bytes": 44597,
+      "sha256": "c78ec2138e860bfad9d38877d46f6c9017b3e048db4edc0f1a742f99f636eab1"
+    },
+    {
+      "path": "sprites/anim/sheep/atlas_4x3.png",
+      "bytes": 472871,
+      "sha256": "35eb3bc1bdd4478a88e60eb16b8ccd4583d14c07598d03d6eae8ceafd065607b"
+    },
+    {
+      "path": "sprites/anim/sheep/back_walk_0.png",
+      "bytes": 36110,
+      "sha256": "332832067e9f3cea69eabf87ab18043ae7587546ddfb648c10e256d54f70355a"
+    },
+    {
+      "path": "sprites/anim/sheep/back_walk_1.png",
+      "bytes": 35660,
+      "sha256": "8a57fb8661cd2baf91578ca1f48652ee3d4a68c66f38246207a29da93feef2ff"
+    },
+    {
+      "path": "sprites/anim/sheep/back_walk_2.png",
+      "bytes": 35917,
+      "sha256": "dfda65ff4d9c26e7c25057178b38f371d1e2acf98fe3fd3ffde890af886eee71"
+    },
+    {
+      "path": "sprites/anim/sheep/back_walk_3.png",
+      "bytes": 36022,
+      "sha256": "1460f70c74e9b4f46dace66cf8ee3dd60a217de6964e8ebf5ef00699e989d7e5"
+    },
+    {
+      "path": "sprites/anim/sheep/front_walk_0.png",
+      "bytes": 37770,
+      "sha256": "06c7510d2b833a14c99096dea7f99c5341732efbda06b786e44a7b7ec19ddd85"
+    },
+    {
+      "path": "sprites/anim/sheep/front_walk_1.png",
+      "bytes": 38401,
+      "sha256": "a49fb3204d7939dc4a5e65636892a235ef4de8252a42e7d4e51f1cc26e16a205"
+    },
+    {
+      "path": "sprites/anim/sheep/front_walk_2.png",
+      "bytes": 37818,
+      "sha256": "b1918adec2d6b47c71708c30aeed785622245867a33123fb8ee6b1ba02dde15f"
+    },
+    {
+      "path": "sprites/anim/sheep/front_walk_3.png",
+      "bytes": 37999,
+      "sha256": "906193fbde46736c5d1ddc198f4c2254d171a6a0a145a2b1451f1ad1cce70707"
+    },
+    {
+      "path": "sprites/anim/sheep/side_walk_0.png",
+      "bytes": 46375,
+      "sha256": "94b9de9b54ba56e0057883463f9a90f99022d57e2619ab405e87f31cba6123b2"
+    },
+    {
+      "path": "sprites/anim/sheep/side_walk_1.png",
+      "bytes": 45025,
+      "sha256": "bdb832f4393c55406d8afc88596caf0f7c83d8e7deacc98629dc9be9e15b9d34"
+    },
+    {
+      "path": "sprites/anim/sheep/side_walk_2.png",
+      "bytes": 46137,
+      "sha256": "580fd03b626c641e238bb82ebc190d65a9bb751295085237cd3b1c7cff7a6688"
+    },
+    {
+      "path": "sprites/anim/sheep/side_walk_3.png",
+      "bytes": 46300,
+      "sha256": "a797908d7463d3de734378abb1c9d90a19567b8c7805bbd5fded883bfd167073"
+    },
+    {
+      "path": "sprites/animals/alpaca_adult_eat.png",
+      "bytes": 39072,
+      "sha256": "84d128654e67ba4724c10bc69328e9a903734b5be3baf08ca68e60383adc5478"
+    },
+    {
+      "path": "sprites/animals/alpaca_adult_idle.png",
+      "bytes": 42777,
+      "sha256": "b56a64821ef4b7e5872283989099277303629a95db57e080edf719bbfe056e73"
+    },
+    {
+      "path": "sprites/animals/alpaca_baby_idle.png",
+      "bytes": 29210,
+      "sha256": "d00c3e6d0287101502f5235d8e23778b96cd2eb597877c7011b55d57987d0772"
+    },
+    {
+      "path": "sprites/animals/alpaca_baby_walk.png",
+      "bytes": 30367,
+      "sha256": "8dc0839a55caf1364fbbd10a0d43c8d4d18de66ec6ab6b03149843a808de06e0"
+    },
+    {
+      "path": "sprites/animals/chicken_adult_eat.png",
+      "bytes": 37846,
+      "sha256": "d31beed6782640794fb8b2f6f31fc6f508e19353ae9f7933bb5005074d52fa61"
+    },
+    {
+      "path": "sprites/animals/chicken_adult_idle.png",
+      "bytes": 41266,
+      "sha256": "aae468bbf5de293c86d9d2279699d67c384b4cfe24d5ccb280bbb8101f3d7ced"
+    },
+    {
+      "path": "sprites/animals/chicken_baby_idle.png",
+      "bytes": 24120,
+      "sha256": "fee49984dc52b775c9e9a9f0041e329838cbb02b29aa6bc9b3090c2059b15ac8"
+    },
+    {
+      "path": "sprites/animals/chicken_baby_walk.png",
+      "bytes": 27096,
+      "sha256": "7e80f7c366736216b1eb9483bd5bb6f11c0d375ccf67be3cec980dc8ca6e4f2b"
+    },
+    {
+      "path": "sprites/animals/cow_adult_eat.png",
+      "bytes": 36668,
+      "sha256": "e420cd887ceb1ff9402e1a50a8f5b501b4efa1dcf8a1eda7ed6642406d2c4a64"
+    },
+    {
+      "path": "sprites/animals/cow_adult_idle.png",
+      "bytes": 37801,
+      "sha256": "b9d74418ea72c79e69f0990885a595691a4a0f0e97e01b4a17911904451191c5"
+    },
+    {
+      "path": "sprites/animals/cow_baby_idle.png",
+      "bytes": 23286,
+      "sha256": "51850bce6d782717250809d98442ad4cf1ce7678a25b6f87017e37d4fecf16d2"
+    },
+    {
+      "path": "sprites/animals/cow_baby_walk.png",
+      "bytes": 24735,
+      "sha256": "345e372667df9e26ab58e1b6641c10825f593295a6d01988d9d28569506ff323"
+    },
+    {
+      "path": "sprites/animals/deer_adult_eat.png",
+      "bytes": 30941,
+      "sha256": "e79307f43789aacf49748c3081339a791f5460185599c2daf67f9c4a32a0bd8c"
+    },
+    {
+      "path": "sprites/animals/deer_adult_idle.png",
+      "bytes": 33482,
+      "sha256": "119441a2292e8833f790b1232d7ea09831c6201a5410676719ca2a28365a116e"
+    },
+    {
+      "path": "sprites/animals/deer_baby_idle.png",
+      "bytes": 19875,
+      "sha256": "8c8305fccb915a972e0e93a9db15f0c1a3b11c2ebb95a390404bf71043858a1e"
+    },
+    {
+      "path": "sprites/animals/deer_baby_walk.png",
+      "bytes": 21225,
+      "sha256": "fbe40b8568e79018b2a6f307e19a5fc401a982f18d32d4f610a09a403a2737a3"
+    },
+    {
+      "path": "sprites/animals/pig_adult_eat.png",
+      "bytes": 38150,
+      "sha256": "846db632ced910f5917a45f8c39b602a889157a145b1040a49fd8fbc77cb25da"
+    },
+    {
+      "path": "sprites/animals/pig_adult_idle.png",
+      "bytes": 40488,
+      "sha256": "79a8a93d64b8ed638ae2d3ad5f09d500bb3e2b4894227f4124200392dabc370f"
+    },
+    {
+      "path": "sprites/animals/pig_baby_idle.png",
+      "bytes": 27938,
+      "sha256": "92784c7d58bbf3bde24b8b7a8f02f49e2389f361170d49ffd842de4f8e1e65e0"
+    },
+    {
+      "path": "sprites/animals/pig_baby_walk.png",
+      "bytes": 28001,
+      "sha256": "a43ae3d4a1f80fa2e05ff440b4df95f54a2b0ba8c109521b485d344a2d51df58"
+    },
+    {
+      "path": "sprites/animals/sheep_adult_eat.png",
+      "bytes": 44088,
+      "sha256": "e77570de61a1685f1fab6237acd437db4722b86428a2824ae64993766fe6955a"
+    },
+    {
+      "path": "sprites/animals/sheep_adult_idle.png",
+      "bytes": 48043,
+      "sha256": "e15de0149d614dfac8322235b231aa3378531b717bb3f9273dbf404e8b6bda92"
+    },
+    {
+      "path": "sprites/animals/sheep_baby_idle.png",
+      "bytes": 27901,
+      "sha256": "12c15cf4a886774499d6e53ca23900b9f69524f095c12eb01f1f548141159916"
+    },
+    {
+      "path": "sprites/animals/sheep_baby_walk.png",
+      "bytes": 29605,
+      "sha256": "a65c642624c0726c49fffad824bd70f8f91f4a98b62121d9a4ea8b9f7e00bdb4"
+    },
+    {
+      "path": "sprites/npcs/merchant_captain.png",
+      "bytes": 79769,
+      "sha256": "170e5942af75a66fd97ba1a55f484eb413d76e101e92bfcfebac10f5b2c0accf"
+    },
+    {
+      "path": "sprites/orchard/orchard_blooming.png",
+      "bytes": 151013,
+      "sha256": "3871518316f2976506204de3224cdf91ec399aef0667499803496a4a511c2fdf"
+    },
+    {
+      "path": "sprites/orchard/orchard_growing.png",
+      "bytes": 102684,
+      "sha256": "e1da4a184048703fa3f7f8c1ff6898d26266508594ca9c46405aeb69be1568c1"
+    },
+    {
+      "path": "sprites/orchard/orchard_sapling.png",
+      "bytes": 27458,
+      "sha256": "ed4e892b7d5b512b8c5db46d3c8a4ff7bea9b88e3aff32b44c5bbcbefed39172"
+    },
+    {
+      "path": "sprites/orchard/tree_apple_fruiting.png",
+      "bytes": 153610,
+      "sha256": "9ea6fd1da47215baa9f3462fbf59297e462144da481572873e0794d91fb0c19e"
+    },
+    {
+      "path": "sprites/orchard/tree_coconut_fruiting.png",
+      "bytes": 105044,
+      "sha256": "ce37841ba0ff383eaf66466e24087cf502d985e081d0e4ca91cb65f3cf4c143f"
+    },
+    {
+      "path": "sprites/orchard/tree_orange_fruiting.png",
+      "bytes": 145245,
+      "sha256": "8f5dcb0ee23c5e4795f4086c9a4f218eb861362fbec05d86d1777640e37d345a"
+    },
+    {
+      "path": "sprites/orchard/tree_peach_fruiting.png",
+      "bytes": 144430,
+      "sha256": "c1588958b3d3b9056e9526857447e1fb660cecd80294815609ac514ba849d363"
+    },
+    {
+      "path": "sprites/pirates/memorial_marker.png",
+      "bytes": 43932,
+      "sha256": "5859ef888fa80d49b51c614eba525bd5678f39bdf733c18ce86b1edfcfd6fd89"
+    },
+    {
+      "path": "sprites/pirates/pirate_boss.png",
+      "bytes": 58051,
+      "sha256": "28988e1d091581f58f2cc10bff613027dc3e8aa0c90a5e4bb188939fb4a51362"
+    },
+    {
+      "path": "sprites/pirates/pirate_raider.png",
+      "bytes": 43692,
+      "sha256": "fa38c3ae27a7ceff78ae3c12ec5b99ad558c2ca3394a8a5756c302040f9ca50d"
+    },
+    {
+      "path": "sprites/pirates/pirate_ship.png",
+      "bytes": 233012,
+      "sha256": "fe22264865eabd3ef3180c59fbd1426cd9e475a6ffa9da189bfc678bb200d6a7"
+    },
+    {
+      "path": "sprites/pirates/ruin_damaged.png",
+      "bytes": 80626,
+      "sha256": "7aa5f0ad9178577fe17d8937579d9460c769eed31f13f26175d055f015892814"
+    },
+    {
+      "path": "sprites/pirates/tree_stump_damaged.png",
+      "bytes": 46760,
+      "sha256": "3a05f23c584120bf82b9b55967c9ca66398f9a469f55f0913017e43049bc2420"
+    },
+    {
+      "path": "sprites/pirates/watchtower.png",
+      "bytes": 131174,
+      "sha256": "2292b191a033e24d9920415f20eb8d321ace1b2f62d429559559f417c0b9d90f"
+    },
+    {
+      "path": "sprites/props/barn_shed.png",
+      "bytes": 171606,
+      "sha256": "8aa7012f65d0a65b4f2e31dfca0b28557fd6d113247941e499cd415fb6bb6bea"
+    },
+    {
+      "path": "sprites/props/bush_flower.png",
+      "bytes": 59459,
+      "sha256": "d9c0a209e61bcd524c72c4d5c5498e2c17d0ac8a2589ff759bcf65696c71209e"
+    },
+    {
+      "path": "sprites/props/fence_segment.png",
+      "bytes": 50529,
+      "sha256": "d03d59275408d81013d35b4d4ac6a0a74d9b5ed551859175f06b1e5220a1584b"
+    },
+    {
+      "path": "sprites/props/hay_trough.png",
+      "bytes": 65810,
+      "sha256": "2cbef807de4e7631912cfafc577cdec9fbbc86adb0dbf796504a0a635254631a"
+    },
+    {
+      "path": "sprites/props/island_hearth.png",
+      "bytes": 94460,
+      "sha256": "821261d2196f67ac532de7cabec6db1dc023ef2db4910950592b15ca320b46a1"
+    },
+    {
+      "path": "sprites/props/merchant_ship.png",
+      "bytes": 264485,
+      "sha256": "f48591d66d07b704e928125370cb6e7e36ea3542fa8e4ad4a67b812e7c1d3efa"
+    },
+    {
+      "path": "sprites/props/rock_mossy.png",
+      "bytes": 50829,
+      "sha256": "992a61cb2cc2cf7b2fc2b9d3f68f64e03066be6d5d66550fb5d3f1e729028933"
+    },
+    {
+      "path": "sprites/props/smithy_forge.png",
+      "bytes": 172639,
+      "sha256": "e7b8714da733d1a2b3d15914c0051a4c2dc8371c825c5468c5fc992623706bd9"
+    },
+    {
+      "path": "sprites/props/tree_oak.png",
+      "bytes": 110903,
+      "sha256": "bed072a137d98361b5d380f21ecc1ac2372b6d95e9436a6dcc5be636c9918b21"
+    },
+    {
+      "path": "sprites/props/tree_palm.png",
+      "bytes": 74452,
+      "sha256": "5e59dfd58e3ce39c02d505407fbb329075b00ac2aa633dc50986300b0f81719b"
+    },
+    {
+      "path": "sprites/workers/gardener_action.png",
+      "bytes": 52304,
+      "sha256": "876949f77c5a33885de7fc9c287e06e4148ba1da80cf0d84ffda84a203271589"
+    },
+    {
+      "path": "sprites/workers/gardener_idle.png",
+      "bytes": 55512,
+      "sha256": "c6d6399a8043da1a0189989bb3ca38407e21db004f528ab4eaec5ee8a5c466e0"
+    },
+    {
+      "path": "sprites/workers/guard_action.png",
+      "bytes": 57558,
+      "sha256": "382ecebecbdfe9bfcc4b66738c4469dc1bb466a092e6ba46550d521c233731d6"
+    },
+    {
+      "path": "sprites/workers/guard_idle.png",
+      "bytes": 54735,
+      "sha256": "0fc18dc6b8ccb62f08abd2bffc48d0afc463c50cbd7f11819a1cb496bad1fe56"
+    },
+    {
+      "path": "sprites/workers/rancher_action.png",
+      "bytes": 55909,
+      "sha256": "b0be611b0d40d9e68b87d3a340da397c6794054e01336d1b364dce18152553b1"
+    },
+    {
+      "path": "sprites/workers/rancher_idle.png",
+      "bytes": 53224,
+      "sha256": "e838a00707556b75157ba3a21c179c657a7c5ef53095d36454aaf538775e41fd"
+    },
+    {
+      "path": "textures/tile_cliff_rock.png",
+      "bytes": 509802,
+      "sha256": "97cb72ff5097d1b7193e45c3c1b679d57669501ce5b82d5e6297d4e59d21c3dd"
+    },
+    {
+      "path": "textures/tile_grass.png",
+      "bytes": 479685,
+      "sha256": "972eaf424fe0ff9002ad568cf208cc9e03d1bb7cbc8f17accb927a60deebdd43"
+    },
+    {
+      "path": "textures/tile_roof_shingles.png",
+      "bytes": 436489,
+      "sha256": "0b3774b9befe426c892895a45b3e850b9d1c4e3dbba9bc04d55d29e1ffb5fd37"
+    },
+    {
+      "path": "textures/tile_sand_shore.png",
+      "bytes": 497557,
+      "sha256": "031e37a96b65a5662a0e5527fcad4eb4317174d3f6637732fdbe77a7d8095305"
+    },
+    {
+      "path": "textures/tile_snow.png",
+      "bytes": 348009,
+      "sha256": "c81871739a237b4e1d106f78d84220b1fd216edf45802d3159d03a4950790c8d"
+    },
+    {
+      "path": "textures/tile_stone_brick.png",
+      "bytes": 497840,
+      "sha256": "9dd7b29cfd93643bab34c05468a44643e2d1f20c1cfd431201dc0ed4ddded382"
+    },
+    {
+      "path": "textures/tile_water_caustics.png",
+      "bytes": 416111,
+      "sha256": "f3f58b5f5133a11c6e72a420cabcd8d0a781a0b2d9efd37beeed57b1f26cd18e"
+    },
+    {
+      "path": "textures/tile_wood_plank.png",
+      "bytes": 342383,
+      "sha256": "9570fd7149e465075e5d1e9e92a0be62a710349d614490ff0feaaf0972b01530"
+    }
+  ],
+  "manifestAssets": [
+    {
+      "id": "icon_alpaca_wool",
+      "path": "/assets/icons/icon_alpaca_wool.png",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "id": "icon_apple",
+      "path": "/assets/icons/icon_apple.png",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "id": "icon_brush",
+      "path": "/assets/icons/icon_brush.png",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "id": "icon_chest",
+      "path": "/assets/icons/icon_chest.png",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "id": "icon_coconut",
+      "path": "/assets/icons/icon_coconut.png",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "id": "icon_coin",
+      "path": "/assets/icons/icon_coin.png",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "id": "icon_crook",
+      "path": "/assets/icons/icon_crook.png",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "id": "icon_dewdrop",
+      "path": "/assets/icons/icon_dewdrop.png",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "id": "icon_egg",
+      "path": "/assets/icons/icon_egg.png",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "id": "icon_fence",
+      "path": "/assets/icons/icon_fence.png",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "id": "icon_fertilizer",
+      "path": "/assets/icons/icon_fertilizer.png",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "id": "icon_fire_damage",
+      "path": "/assets/icons/icon_fire_damage.png",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "id": "icon_hat",
+      "path": "/assets/icons/icon_hat.png",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "id": "icon_hay",
+      "path": "/assets/icons/icon_hay.png",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "id": "icon_hourglass",
+      "path": "/assets/icons/icon_hourglass.png",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "id": "icon_map",
+      "path": "/assets/icons/icon_map.png",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "id": "icon_milk",
+      "path": "/assets/icons/icon_milk.png",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "id": "icon_mode_cozy",
+      "path": "/assets/icons/icon_mode_cozy.png",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "id": "icon_mode_danger",
+      "path": "/assets/icons/icon_mode_danger.png",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "id": "icon_mode_normal",
+      "path": "/assets/icons/icon_mode_normal.png",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "id": "icon_orange",
+      "path": "/assets/icons/icon_orange.png",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "id": "icon_peach",
+      "path": "/assets/icons/icon_peach.png",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "id": "icon_repair_hammer",
+      "path": "/assets/icons/icon_repair_hammer.png",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "id": "icon_shield",
+      "path": "/assets/icons/icon_shield.png",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "id": "icon_skull_cross",
+      "path": "/assets/icons/icon_skull_cross.png",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "id": "icon_sword",
+      "path": "/assets/icons/icon_sword.png",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "id": "icon_truffle",
+      "path": "/assets/icons/icon_truffle.png",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "id": "icon_warning_bell",
+      "path": "/assets/icons/icon_warning_bell.png",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "id": "icon_watercan",
+      "path": "/assets/icons/icon_watercan.png",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "id": "icon_wool",
+      "path": "/assets/icons/icon_wool.png",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "id": "cow_atlas_4x3",
+      "path": "/assets/sprites/anim/cow/atlas_4x3.png",
+      "width": 1024,
+      "height": 768
+    },
+    {
+      "id": "cow_back_walk_0",
+      "path": "/assets/sprites/anim/cow/back_walk_0.png",
+      "width": 256,
+      "height": 256
+    },
+    {
+      "id": "cow_back_walk_1",
+      "path": "/assets/sprites/anim/cow/back_walk_1.png",
+      "width": 256,
+      "height": 256
+    },
+    {
+      "id": "cow_back_walk_2",
+      "path": "/assets/sprites/anim/cow/back_walk_2.png",
+      "width": 256,
+      "height": 256
+    },
+    {
+      "id": "cow_back_walk_3",
+      "path": "/assets/sprites/anim/cow/back_walk_3.png",
+      "width": 256,
+      "height": 256
+    },
+    {
+      "id": "cow_front_walk_0",
+      "path": "/assets/sprites/anim/cow/front_walk_0.png",
+      "width": 256,
+      "height": 256
+    },
+    {
+      "id": "cow_front_walk_1",
+      "path": "/assets/sprites/anim/cow/front_walk_1.png",
+      "width": 256,
+      "height": 256
+    },
+    {
+      "id": "cow_front_walk_2",
+      "path": "/assets/sprites/anim/cow/front_walk_2.png",
+      "width": 256,
+      "height": 256
+    },
+    {
+      "id": "cow_front_walk_3",
+      "path": "/assets/sprites/anim/cow/front_walk_3.png",
+      "width": 256,
+      "height": 256
+    },
+    {
+      "id": "cow_side_walk_0",
+      "path": "/assets/sprites/anim/cow/side_walk_0.png",
+      "width": 256,
+      "height": 256
+    },
+    {
+      "id": "cow_side_walk_1",
+      "path": "/assets/sprites/anim/cow/side_walk_1.png",
+      "width": 256,
+      "height": 256
+    },
+    {
+      "id": "cow_side_walk_2",
+      "path": "/assets/sprites/anim/cow/side_walk_2.png",
+      "width": 256,
+      "height": 256
+    },
+    {
+      "id": "cow_side_walk_3",
+      "path": "/assets/sprites/anim/cow/side_walk_3.png",
+      "width": 256,
+      "height": 256
+    },
+    {
+      "id": "guard_atlas_4x3",
+      "path": "/assets/sprites/anim/guard/atlas_4x3.png",
+      "width": 1024,
+      "height": 768
+    },
+    {
+      "id": "guard_back_walk_0",
+      "path": "/assets/sprites/anim/guard/back_walk_0.png",
+      "width": 256,
+      "height": 256
+    },
+    {
+      "id": "guard_back_walk_1",
+      "path": "/assets/sprites/anim/guard/back_walk_1.png",
+      "width": 256,
+      "height": 256
+    },
+    {
+      "id": "guard_back_walk_2",
+      "path": "/assets/sprites/anim/guard/back_walk_2.png",
+      "width": 256,
+      "height": 256
+    },
+    {
+      "id": "guard_back_walk_3",
+      "path": "/assets/sprites/anim/guard/back_walk_3.png",
+      "width": 256,
+      "height": 256
+    },
+    {
+      "id": "guard_front_walk_0",
+      "path": "/assets/sprites/anim/guard/front_walk_0.png",
+      "width": 256,
+      "height": 256
+    },
+    {
+      "id": "guard_front_walk_1",
+      "path": "/assets/sprites/anim/guard/front_walk_1.png",
+      "width": 256,
+      "height": 256
+    },
+    {
+      "id": "guard_front_walk_2",
+      "path": "/assets/sprites/anim/guard/front_walk_2.png",
+      "width": 256,
+      "height": 256
+    },
+    {
+      "id": "guard_front_walk_3",
+      "path": "/assets/sprites/anim/guard/front_walk_3.png",
+      "width": 256,
+      "height": 256
+    },
+    {
+      "id": "guard_side_walk_0",
+      "path": "/assets/sprites/anim/guard/side_walk_0.png",
+      "width": 256,
+      "height": 256
+    },
+    {
+      "id": "guard_side_walk_1",
+      "path": "/assets/sprites/anim/guard/side_walk_1.png",
+      "width": 256,
+      "height": 256
+    },
+    {
+      "id": "guard_side_walk_2",
+      "path": "/assets/sprites/anim/guard/side_walk_2.png",
+      "width": 256,
+      "height": 256
+    },
+    {
+      "id": "guard_side_walk_3",
+      "path": "/assets/sprites/anim/guard/side_walk_3.png",
+      "width": 256,
+      "height": 256
+    },
+    {
+      "id": "rancher_atlas_4x3",
+      "path": "/assets/sprites/anim/rancher/atlas_4x3.png",
+      "width": 1024,
+      "height": 768
+    },
+    {
+      "id": "rancher_back_walk_0",
+      "path": "/assets/sprites/anim/rancher/back_walk_0.png",
+      "width": 256,
+      "height": 256
+    },
+    {
+      "id": "rancher_back_walk_1",
+      "path": "/assets/sprites/anim/rancher/back_walk_1.png",
+      "width": 256,
+      "height": 256
+    },
+    {
+      "id": "rancher_back_walk_2",
+      "path": "/assets/sprites/anim/rancher/back_walk_2.png",
+      "width": 256,
+      "height": 256
+    },
+    {
+      "id": "rancher_back_walk_3",
+      "path": "/assets/sprites/anim/rancher/back_walk_3.png",
+      "width": 256,
+      "height": 256
+    },
+    {
+      "id": "rancher_front_walk_0",
+      "path": "/assets/sprites/anim/rancher/front_walk_0.png",
+      "width": 256,
+      "height": 256
+    },
+    {
+      "id": "rancher_front_walk_1",
+      "path": "/assets/sprites/anim/rancher/front_walk_1.png",
+      "width": 256,
+      "height": 256
+    },
+    {
+      "id": "rancher_front_walk_2",
+      "path": "/assets/sprites/anim/rancher/front_walk_2.png",
+      "width": 256,
+      "height": 256
+    },
+    {
+      "id": "rancher_front_walk_3",
+      "path": "/assets/sprites/anim/rancher/front_walk_3.png",
+      "width": 256,
+      "height": 256
+    },
+    {
+      "id": "rancher_side_walk_0",
+      "path": "/assets/sprites/anim/rancher/side_walk_0.png",
+      "width": 256,
+      "height": 256
+    },
+    {
+      "id": "rancher_side_walk_1",
+      "path": "/assets/sprites/anim/rancher/side_walk_1.png",
+      "width": 256,
+      "height": 256
+    },
+    {
+      "id": "rancher_side_walk_2",
+      "path": "/assets/sprites/anim/rancher/side_walk_2.png",
+      "width": 256,
+      "height": 256
+    },
+    {
+      "id": "rancher_side_walk_3",
+      "path": "/assets/sprites/anim/rancher/side_walk_3.png",
+      "width": 256,
+      "height": 256
+    },
+    {
+      "id": "sheep_atlas_4x3",
+      "path": "/assets/sprites/anim/sheep/atlas_4x3.png",
+      "width": 1024,
+      "height": 768
+    },
+    {
+      "id": "sheep_back_walk_0",
+      "path": "/assets/sprites/anim/sheep/back_walk_0.png",
+      "width": 256,
+      "height": 256
+    },
+    {
+      "id": "sheep_back_walk_1",
+      "path": "/assets/sprites/anim/sheep/back_walk_1.png",
+      "width": 256,
+      "height": 256
+    },
+    {
+      "id": "sheep_back_walk_2",
+      "path": "/assets/sprites/anim/sheep/back_walk_2.png",
+      "width": 256,
+      "height": 256
+    },
+    {
+      "id": "sheep_back_walk_3",
+      "path": "/assets/sprites/anim/sheep/back_walk_3.png",
+      "width": 256,
+      "height": 256
+    },
+    {
+      "id": "sheep_front_walk_0",
+      "path": "/assets/sprites/anim/sheep/front_walk_0.png",
+      "width": 256,
+      "height": 256
+    },
+    {
+      "id": "sheep_front_walk_1",
+      "path": "/assets/sprites/anim/sheep/front_walk_1.png",
+      "width": 256,
+      "height": 256
+    },
+    {
+      "id": "sheep_front_walk_2",
+      "path": "/assets/sprites/anim/sheep/front_walk_2.png",
+      "width": 256,
+      "height": 256
+    },
+    {
+      "id": "sheep_front_walk_3",
+      "path": "/assets/sprites/anim/sheep/front_walk_3.png",
+      "width": 256,
+      "height": 256
+    },
+    {
+      "id": "sheep_side_walk_0",
+      "path": "/assets/sprites/anim/sheep/side_walk_0.png",
+      "width": 256,
+      "height": 256
+    },
+    {
+      "id": "sheep_side_walk_1",
+      "path": "/assets/sprites/anim/sheep/side_walk_1.png",
+      "width": 256,
+      "height": 256
+    },
+    {
+      "id": "sheep_side_walk_2",
+      "path": "/assets/sprites/anim/sheep/side_walk_2.png",
+      "width": 256,
+      "height": 256
+    },
+    {
+      "id": "sheep_side_walk_3",
+      "path": "/assets/sprites/anim/sheep/side_walk_3.png",
+      "width": 256,
+      "height": 256
+    },
+    {
+      "id": "alpaca_adult_eat",
+      "path": "/assets/sprites/animals/alpaca_adult_eat.png",
+      "width": 256,
+      "height": 256
+    },
+    {
+      "id": "alpaca_adult_idle",
+      "path": "/assets/sprites/animals/alpaca_adult_idle.png",
+      "width": 256,
+      "height": 256
+    },
+    {
+      "id": "alpaca_baby_idle",
+      "path": "/assets/sprites/animals/alpaca_baby_idle.png",
+      "width": 256,
+      "height": 256
+    },
+    {
+      "id": "alpaca_baby_walk",
+      "path": "/assets/sprites/animals/alpaca_baby_walk.png",
+      "width": 256,
+      "height": 256
+    },
+    {
+      "id": "chicken_adult_eat",
+      "path": "/assets/sprites/animals/chicken_adult_eat.png",
+      "width": 256,
+      "height": 256
+    },
+    {
+      "id": "chicken_adult_idle",
+      "path": "/assets/sprites/animals/chicken_adult_idle.png",
+      "width": 256,
+      "height": 256
+    },
+    {
+      "id": "chicken_baby_idle",
+      "path": "/assets/sprites/animals/chicken_baby_idle.png",
+      "width": 256,
+      "height": 256
+    },
+    {
+      "id": "chicken_baby_walk",
+      "path": "/assets/sprites/animals/chicken_baby_walk.png",
+      "width": 256,
+      "height": 256
+    },
+    {
+      "id": "cow_adult_eat",
+      "path": "/assets/sprites/animals/cow_adult_eat.png",
+      "width": 256,
+      "height": 256
+    },
+    {
+      "id": "cow_adult_idle",
+      "path": "/assets/sprites/animals/cow_adult_idle.png",
+      "width": 256,
+      "height": 256
+    },
+    {
+      "id": "cow_baby_idle",
+      "path": "/assets/sprites/animals/cow_baby_idle.png",
+      "width": 256,
+      "height": 256
+    },
+    {
+      "id": "cow_baby_walk",
+      "path": "/assets/sprites/animals/cow_baby_walk.png",
+      "width": 256,
+      "height": 256
+    },
+    {
+      "id": "deer_adult_eat",
+      "path": "/assets/sprites/animals/deer_adult_eat.png",
+      "width": 256,
+      "height": 256
+    },
+    {
+      "id": "deer_adult_idle",
+      "path": "/assets/sprites/animals/deer_adult_idle.png",
+      "width": 256,
+      "height": 256
+    },
+    {
+      "id": "deer_baby_idle",
+      "path": "/assets/sprites/animals/deer_baby_idle.png",
+      "width": 256,
+      "height": 256
+    },
+    {
+      "id": "deer_baby_walk",
+      "path": "/assets/sprites/animals/deer_baby_walk.png",
+      "width": 256,
+      "height": 256
+    },
+    {
+      "id": "pig_adult_eat",
+      "path": "/assets/sprites/animals/pig_adult_eat.png",
+      "width": 256,
+      "height": 256
+    },
+    {
+      "id": "pig_adult_idle",
+      "path": "/assets/sprites/animals/pig_adult_idle.png",
+      "width": 256,
+      "height": 256
+    },
+    {
+      "id": "pig_baby_idle",
+      "path": "/assets/sprites/animals/pig_baby_idle.png",
+      "width": 256,
+      "height": 256
+    },
+    {
+      "id": "pig_baby_walk",
+      "path": "/assets/sprites/animals/pig_baby_walk.png",
+      "width": 256,
+      "height": 256
+    },
+    {
+      "id": "sheep_adult_eat",
+      "path": "/assets/sprites/animals/sheep_adult_eat.png",
+      "width": 256,
+      "height": 256
+    },
+    {
+      "id": "sheep_adult_idle",
+      "path": "/assets/sprites/animals/sheep_adult_idle.png",
+      "width": 256,
+      "height": 256
+    },
+    {
+      "id": "sheep_baby_idle",
+      "path": "/assets/sprites/animals/sheep_baby_idle.png",
+      "width": 256,
+      "height": 256
+    },
+    {
+      "id": "sheep_baby_walk",
+      "path": "/assets/sprites/animals/sheep_baby_walk.png",
+      "width": 256,
+      "height": 256
+    },
+    {
+      "id": "merchant_captain",
+      "path": "/assets/sprites/npcs/merchant_captain.png",
+      "width": 256,
+      "height": 256
+    },
+    {
+      "id": "orchard_blooming",
+      "path": "/assets/sprites/orchard/orchard_blooming.png",
+      "width": 384,
+      "height": 384
+    },
+    {
+      "id": "orchard_growing",
+      "path": "/assets/sprites/orchard/orchard_growing.png",
+      "width": 384,
+      "height": 384
+    },
+    {
+      "id": "orchard_sapling",
+      "path": "/assets/sprites/orchard/orchard_sapling.png",
+      "width": 256,
+      "height": 256
+    },
+    {
+      "id": "tree_apple_fruiting",
+      "path": "/assets/sprites/orchard/tree_apple_fruiting.png",
+      "width": 384,
+      "height": 384
+    },
+    {
+      "id": "tree_coconut_fruiting",
+      "path": "/assets/sprites/orchard/tree_coconut_fruiting.png",
+      "width": 384,
+      "height": 384
+    },
+    {
+      "id": "tree_orange_fruiting",
+      "path": "/assets/sprites/orchard/tree_orange_fruiting.png",
+      "width": 384,
+      "height": 384
+    },
+    {
+      "id": "tree_peach_fruiting",
+      "path": "/assets/sprites/orchard/tree_peach_fruiting.png",
+      "width": 384,
+      "height": 384
+    },
+    {
+      "id": "memorial_marker",
+      "path": "/assets/sprites/pirates/memorial_marker.png",
+      "width": 256,
+      "height": 256
+    },
+    {
+      "id": "pirate_boss",
+      "path": "/assets/sprites/pirates/pirate_boss.png",
+      "width": 256,
+      "height": 256
+    },
+    {
+      "id": "pirate_raider",
+      "path": "/assets/sprites/pirates/pirate_raider.png",
+      "width": 256,
+      "height": 256
+    },
+    {
+      "id": "pirate_ship",
+      "path": "/assets/sprites/pirates/pirate_ship.png",
+      "width": 512,
+      "height": 512
+    },
+    {
+      "id": "ruin_damaged",
+      "path": "/assets/sprites/pirates/ruin_damaged.png",
+      "width": 256,
+      "height": 256
+    },
+    {
+      "id": "tree_stump_damaged",
+      "path": "/assets/sprites/pirates/tree_stump_damaged.png",
+      "width": 256,
+      "height": 256
+    },
+    {
+      "id": "watchtower",
+      "path": "/assets/sprites/pirates/watchtower.png",
+      "width": 384,
+      "height": 384
+    },
+    {
+      "id": "barn_shed",
+      "path": "/assets/sprites/props/barn_shed.png",
+      "width": 384,
+      "height": 384
+    },
+    {
+      "id": "bush_flower",
+      "path": "/assets/sprites/props/bush_flower.png",
+      "width": 256,
+      "height": 256
+    },
+    {
+      "id": "fence_segment",
+      "path": "/assets/sprites/props/fence_segment.png",
+      "width": 256,
+      "height": 256
+    },
+    {
+      "id": "hay_trough",
+      "path": "/assets/sprites/props/hay_trough.png",
+      "width": 256,
+      "height": 256
+    },
+    {
+      "id": "island_hearth",
+      "path": "/assets/sprites/props/island_hearth.png",
+      "width": 384,
+      "height": 384
+    },
+    {
+      "id": "merchant_ship",
+      "path": "/assets/sprites/props/merchant_ship.png",
+      "width": 512,
+      "height": 512
+    },
+    {
+      "id": "rock_mossy",
+      "path": "/assets/sprites/props/rock_mossy.png",
+      "width": 256,
+      "height": 256
+    },
+    {
+      "id": "smithy_forge",
+      "path": "/assets/sprites/props/smithy_forge.png",
+      "width": 384,
+      "height": 384
+    },
+    {
+      "id": "tree_oak",
+      "path": "/assets/sprites/props/tree_oak.png",
+      "width": 384,
+      "height": 384
+    },
+    {
+      "id": "tree_palm",
+      "path": "/assets/sprites/props/tree_palm.png",
+      "width": 384,
+      "height": 384
+    },
+    {
+      "id": "worker_gardener_action",
+      "path": "/assets/sprites/workers/gardener_action.png",
+      "width": 256,
+      "height": 256
+    },
+    {
+      "id": "worker_gardener_idle",
+      "path": "/assets/sprites/workers/gardener_idle.png",
+      "width": 256,
+      "height": 256
+    },
+    {
+      "id": "worker_guard_action",
+      "path": "/assets/sprites/workers/guard_action.png",
+      "width": 256,
+      "height": 256
+    },
+    {
+      "id": "worker_guard_idle",
+      "path": "/assets/sprites/workers/guard_idle.png",
+      "width": 256,
+      "height": 256
+    },
+    {
+      "id": "worker_rancher_action",
+      "path": "/assets/sprites/workers/rancher_action.png",
+      "width": 256,
+      "height": 256
+    },
+    {
+      "id": "worker_rancher_idle",
+      "path": "/assets/sprites/workers/rancher_idle.png",
+      "width": 256,
+      "height": 256
+    },
+    {
+      "id": "tile_cliff_rock",
+      "path": "/assets/textures/tile_cliff_rock.png",
+      "width": 512,
+      "height": 512
+    },
+    {
+      "id": "tile_grass",
+      "path": "/assets/textures/tile_grass.png",
+      "width": 512,
+      "height": 512
+    },
+    {
+      "id": "tile_roof_shingles",
+      "path": "/assets/textures/tile_roof_shingles.png",
+      "width": 512,
+      "height": 512
+    },
+    {
+      "id": "tile_sand_shore",
+      "path": "/assets/textures/tile_sand_shore.png",
+      "width": 512,
+      "height": 512
+    },
+    {
+      "id": "tile_snow",
+      "path": "/assets/textures/tile_snow.png",
+      "width": 512,
+      "height": 512
+    },
+    {
+      "id": "tile_stone_brick",
+      "path": "/assets/textures/tile_stone_brick.png",
+      "width": 512,
+      "height": 512
+    },
+    {
+      "id": "tile_water_caustics",
+      "path": "/assets/textures/tile_water_caustics.png",
+      "width": 512,
+      "height": 512
+    },
+    {
+      "id": "tile_wood_plank",
+      "path": "/assets/textures/tile_wood_plank.png",
+      "width": 512,
+      "height": 512
+    }
+  ]
+}

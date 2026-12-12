@@ -1,0 +1,23 @@
+import assert from 'node:assert/strict';
+import { readFile, writeFile } from 'node:fs/promises';
+const root = 'artifacts/deployment';
+const baseUrl = process.env.PRODUCTION_URL ?? 'http://localhost:8088/';
+const account = JSON.parse(await readFile(root + '/persistence-private.json', 'utf8')).accounts[0];
+const authResponse = await fetch(new URL('/api/auth/login', baseUrl), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: account.username, password: account.password }) });
+assert.equal(authResponse.status, 200);
+const auth = await authResponse.json();
+const ticketResponse = await fetch(new URL('/api/ws-ticket', baseUrl), { method: 'POST', headers: { Authorization: 'Bearer ' + auth.token } });
+assert.equal(ticketResponse.status, 200);
+const ticket = await ticketResponse.json();
+const url = new URL('/ws', baseUrl); url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:'; url.searchParams.set('ticket', ticket.ticket);
+const socket = new WebSocket(url);
+const result = await new Promise((resolve, reject) => {
+  const timeout = setTimeout(() => { socket.close(); reject(new Error('Restart the application within 60 seconds of the ready marker')); }, 60000);
+  socket.addEventListener('open', () => { void writeFile(root + '/shutdown-ready.json', JSON.stringify({ ready: true, at: new Date().toISOString() })); console.log('Live WebSocket ready for container shutdown'); });
+  socket.addEventListener('error', () => reject(new Error('Deployment WebSocket failed')));
+  socket.addEventListener('close', event => { clearTimeout(timeout); resolve({ code: event.code, reason: event.reason, wasClean: event.wasClean }); });
+});
+assert.equal(result.code, 1001);
+assert.equal(result.wasClean, true);
+await writeFile(root + '/shutdown-report.json', JSON.stringify({ measuredAt: new Date().toISOString(), baseUrl, ...result, passed: true }, null, 2));
+console.log('Live WebSocket graceful shutdown: PASS', JSON.stringify(result));

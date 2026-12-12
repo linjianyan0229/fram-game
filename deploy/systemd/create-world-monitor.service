@@ -1,0 +1,9 @@
+[Unit]
+Description=Create World health and capacity check
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/create-world
+ExecStart=/usr/bin/bash scripts/monitor-deployment.sh

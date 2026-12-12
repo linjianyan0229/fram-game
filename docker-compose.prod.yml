@@ -1,0 +1,15 @@
+# Requires Docker Compose 2.24.4+ for !override (prevents merged duplicate ports).
+services:
+  postgres:
+    deploy:
+      resources:
+        limits: {memory: 1G}
+  api:
+    deploy:
+      resources:
+        limits: {memory: 512M}
+  web:
+    ports: !override ['${WEB_BIND:-127.0.0.1}:${WEB_PORT:-8088}:80']
+    deploy:
+      resources:
+        limits: {memory: 256M}

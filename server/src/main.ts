@@ -1,0 +1,22 @@
+import { startServer } from './app';
+
+try {
+  const { app } = await startServer();
+  let closing = false;
+  const shutdown = async (signal: string): Promise<void> => {
+    if (closing) return;
+    closing = true;
+    app.log.info({ signal }, 'Shutting down gracefully');
+    const timeout = setTimeout(() => { process.exit(1); }, 25_000);
+    timeout.unref();
+    try { await app.close(); process.exitCode = 0; }
+    catch { app.log.error('Graceful shutdown failed'); process.exitCode = 1; }
+    finally { clearTimeout(timeout); }
+  };
+  process.once('SIGTERM', () => { void shutdown('SIGTERM'); });
+  process.once('SIGINT', () => { void shutdown('SIGINT'); });
+} catch {
+  // Connection errors can contain credentials: do not print raw startup exceptions.
+  console.error('Backend startup failed; verify database connectivity, schema migrations, and production configuration');
+  process.exitCode = 1;
+}

@@ -1,0 +1,6 @@
+# Run a host Caddy service; keep the application port bound to loopback.
+{$GAME_DOMAIN} {
+    encode zstd gzip
+    reverse_proxy 127.0.0.1:8088
+    header Strict-Transport-Security "max-age=31536000"
+}

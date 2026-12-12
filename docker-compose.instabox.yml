@@ -1,0 +1,9 @@
+# Instabox's default docker0 bridge is unavailable. Build steps use host
+# networking; runtime services still use the isolated Compose application bridge.
+services:
+  api:
+    build:
+      network: host
+  web:
+    build:
+      network: host
