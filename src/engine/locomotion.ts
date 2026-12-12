@@ -2,6 +2,146 @@ export type GroundPoint = readonly [number, number];
 export type SpriteView = 'front' | 'back' | 'side';
 export type Walkable = (x: number, z: number) => boolean;
 
+export interface SpriteDirection16 {
+  /** Row-major cell index reflected into the visible half of the 3×3 atlas. */
+  dirIndex: number;
+  /** Full signed sector -7..8, with both +/-180° represented by 8. */
+  sector: number;
+  flipX: 1 | -1;
+}
+
+export interface SpriteAtlasAsset extends SpriteAssetMetadata {
+  id?: string;
+  cols?: number;
+  rows?: number;
+  dirs?: number;
+  mirrorSide?: boolean;
+  /** Manifest JSON supplies strings. Layout validation happens while indexing. */
+  atlasType?: string;
+  states?: readonly string[];
+}
+
+export interface SpriteAtlases {
+  direction16?: SpriteAtlasAsset;
+  fourDirection?: SpriteAtlasAsset;
+  states?: SpriteAtlasAsset;
+}
+
+const SPRITE_DIR_COUNT = 16;
+const SPRITE_DIR_STEP = Math.PI * 2 / SPRITE_DIR_COUNT;
+const SPRITE_DIR_HYSTERESIS = 4 * Math.PI / 180;
+
+export interface AnimalSleepTracker {
+  sleeping: boolean;
+  /** Avoid repeated random rolls during one uninterrupted idle period. */
+  decisionMade: boolean;
+}
+
+/**
+ * Updates a persistent animal sleep pose. The probability is sampled at most
+ * once per idle period; a chosen sleep pose remains until movement or another
+ * explicit disturbance wakes the animal.
+ */
+export function updateAnimalSleepState(
+  tracker: AnimalSleepTracker,
+  conditions: { idleSeconds: number; hunger: number; moving: boolean; disturbed?: boolean },
+  rng: () => number = Math.random,
+): boolean {
+  if (conditions.moving) {
+    tracker.sleeping = false;
+    tracker.decisionMade = false;
+    return false;
+  }
+  if (conditions.disturbed) {
+    tracker.sleeping = false;
+    tracker.decisionMade = true;
+    return false;
+  }
+  if (tracker.sleeping) return true;
+  if (tracker.decisionMade || conditions.idleSeconds < 6 || conditions.hunger < 85) return false;
+  tracker.decisionMade = true;
+  tracker.sleeping = rng() < 0.28;
+  return tracker.sleeping;
+}
+
+export type PirateSpriteState = 'idle' | 'walk' | 'attack' | 'loot' | 'hit' | 'defeat';
+
+/** State priority for pirate visuals; combat poses only play during a raid. */
+export function selectPirateSpriteState(input: {
+  hp: number;
+  stunUntil: number;
+  targetType: string;
+  stolenValue: number;
+  raidPhase: string;
+  moving: boolean;
+  at: number;
+  targetDistance: number;
+  targetGuardFighting?: boolean;
+  lastAttackAt?: number;
+}, meleeRange = 1): PirateSpriteState {
+  if (input.hp <= 0) return 'defeat';
+  if (input.raidPhase !== 'raiding') return 'idle';
+  if (input.stunUntil > input.at) return 'hit';
+  if (input.moving) return 'walk';
+  if (input.targetType === 'guard') {
+    const recentlyAttacked = input.lastAttackAt !== undefined
+      && input.at >= input.lastAttackAt && input.at - input.lastAttackAt <= 2200;
+    return input.targetDistance <= meleeRange && (input.targetGuardFighting || recentlyAttacked) ? 'attack' : 'idle';
+  }
+  if (input.stolenValue > 0) return 'loot';
+  if (input.targetDistance <= meleeRange) return input.targetType === 'hearth' ? 'attack' : 'loot';
+  return 'idle';
+}
+
+/**
+ * Selects one of the nine 0°..180° atlas cells and its horizontal mirror.
+ * `prevDir` is the previous result's full signed `sector` (-7..8), including
+ * its mirrored side. The hold band is 11.25° + 4° from that sector's center.
+ * Angular distance wraps at +/-PI, keeping both the front and back seams stable.
+ */
+export function selectSpriteDir16(
+  yaw: number,
+  cameraAzimuth: number,
+  prevDir: number | null = null,
+): SpriteDirection16 {
+  const angle = normalizeAngle(yaw - cameraAzimuth);
+  const rounded = Math.round(angle / SPRITE_DIR_STEP);
+  const candidate = rounded === -8 ? 8 : rounded === 0 ? 0 : rounded;
+  const previous = prevDir !== null && Number.isInteger(prevDir) && prevDir >= -8 && prevDir <= 8
+    ? prevDir === -8 ? 8 : prevDir
+    : null;
+  const previousAngle = previous === null ? 0 : previous * SPRITE_DIR_STEP;
+  const angleFromPrevious = previous === null ? Infinity : Math.abs(normalizeAngle(angle - previousAngle));
+  const sector = previous !== null && angleFromPrevious <= SPRITE_DIR_STEP / 2 + SPRITE_DIR_HYSTERESIS
+    ? previous
+    : candidate;
+  return { dirIndex: Math.abs(sector), sector, flipX: sector < 0 ? -1 : 1 };
+}
+
+/** Index only complete, correctly sized atlases listed by the asset manifest. */
+export function indexSpriteAtlases(assets: readonly SpriteAtlasAsset[]): Map<string, SpriteAtlases> {
+  const indexed = new Map<string, SpriteAtlases>();
+  for (const asset of assets) {
+    const match = /^\/assets\/sprites\/anim\/([^/]+)\/atlas_(16dir|4x3|states)\.png$/.exec(asset.path);
+    if (!match) continue;
+    const entityId = match[1];
+    const kind = match[2];
+    const valid = kind === '16dir'
+      ? asset.width === 768 && asset.height === 768 && (asset.cols ?? 3) === 3 && (asset.rows ?? 3) === 3 && (asset.dirs ?? 9) === 9
+      : kind === '4x3'
+        ? asset.width === 1024 && asset.height === 768 && (asset.cols ?? 4) === 4 && (asset.rows ?? 3) === 3
+        : asset.width === 1024 && asset.height === 256 && (asset.cols ?? 4) === 4 && (asset.rows ?? 1) === 1
+          && asset.states?.length === 4 && new Set(asset.states).size === 4 && asset.states.every(state => state.length > 0);
+    if (!valid) continue;
+    const atlases = indexed.get(entityId) ?? {};
+    if (kind === '16dir') atlases.direction16 = asset;
+    else if (kind === '4x3') atlases.fourDirection = asset;
+    else atlases.states = asset;
+    indexed.set(entityId, atlases);
+  }
+  return indexed;
+}
+
 export function normalizeAngle(angle: number): number {
   return Math.atan2(Math.sin(angle), Math.cos(angle));
 }

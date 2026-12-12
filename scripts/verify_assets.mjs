@@ -7,8 +7,8 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ASSET_ROOT = path.join(ROOT, 'public', 'assets');
 const MANIFEST_PATH = path.join(ROOT, 'ASSET_MANIFEST.json');
 const BASELINE_PATH = path.join(ROOT, 'docs', 'asset-baseline.json');
-const EXPECTED_ASSET_COUNT = 172;
-const EXPECTED_MANIFEST_COUNT = 145;
+const EXPECTED_ASSET_COUNT = 222;
+const EXPECTED_MANIFEST_COUNT = 179;
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
 function compareText(a, b) {

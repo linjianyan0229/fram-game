@@ -5,7 +5,7 @@ import { loadPixelTexture } from '../engine/textureLoader';
 import { ASSETS, SPRITE_META, PRODUCE_ICON } from '../config/assets';
 import { SPECIES_CONFIG } from '../config/gameConfig';
 import { playTone } from '../engine/audio';
-import { isSafeSegment, pickWanderTarget, stepLocomotion } from '../engine/locomotion';
+import { isSafeSegment, pickWanderTarget, stepLocomotion, updateAnimalSleepState } from '../engine/locomotion';
 import { useGameStore } from '../store/useGameStore';
 import { ActivityBubble } from './ActivityBubble';
 import type { AnimalState, IslandState } from '../types/game';
@@ -30,6 +30,8 @@ export function AnimalEntity({ animal, island }: AnimalEntityProps) {
   const growthStarsStarted = useRef(0);
   const wasAdult = useRef(animal.isAdult);
   const clock = useRef(0);
+  const idleSeconds = useRef(0);
+  const sleep = useRef({ sleeping: false, decisionMade: false });
   const [mood, setMood] = useState<Mood>('idle');
   const motion = useRef<SpriteMotion>({ yaw: Math.atan2(animal.facing, 0), moving: false, speed: 0, distance: 0, action: false });
   const getMotion = useMemo(() => () => motion.current, []);
@@ -102,12 +104,16 @@ export function AnimalEntity({ animal, island }: AnimalEntityProps) {
     const currentIsland = state.islands[currentAnimal.islandId];
     const currentAt = Date.now() + (state.playMode === 'online' ? state.serverClockOffsetMs : 0);
     const sample = motion.current;
+    sample.state = undefined;
     const stop = () => { sample.moving = false; sample.speed = 0; sample.action = false; };
     const resetToState = () => {
       movingPosition.current = [currentAnimal.x, currentAnimal.z];
       committedPosition.current = [currentAnimal.x, currentAnimal.z];
       target.current = null;
       stop();
+      idleSeconds.current = 0;
+      sleep.current.sleeping = false;
+      sleep.current.decisionMade = false;
       if (mood !== 'idle') setMood('idle');
     };
     // Herding, social actions, or online restores can move the authoritative animal.
@@ -119,10 +125,13 @@ export function AnimalEntity({ animal, island }: AnimalEntityProps) {
       group.current!.position.set(local[0], 0.72 + (social ? Math.abs(Math.sin(currentAt / 170)) * 0.07 : 0), local[2]);
     };
     if (state.activeIslandId !== currentAnimal.islandId) {
-      resetToState(); place(); return;
+      resetToState(); sample.state = animalVisualState(currentAnimal, mood, currentAt, false, false); place(); return;
     }
     if ((currentAnimal.socialUntil ?? 0) > currentAt) {
-      resetToState(); sample.yaw = Math.atan2(currentAnimal.facing, 0); place(true); return;
+      resetToState();
+      updateAnimalSleepState(sleep.current, { idleSeconds: idleSeconds.current, hunger: currentAnimal.hunger, moving: false, disturbed: true });
+      sample.yaw = Math.atan2(currentAnimal.facing, 0);
+      sample.state = animalVisualState(currentAnimal, mood, currentAt, false, false); place(true); return;
     }
     const walkable = (x: number, z: number) => canAnimalEnter(currentIsland, x, z, currentAnimal.inEnclosure)
       && !currentIsland.orchardPlots[Math.floor(x) + ',' + Math.floor(z)];
@@ -160,6 +169,7 @@ export function AnimalEntity({ animal, island }: AnimalEntityProps) {
       sample.speed = movement.speed;
       sample.moving = movement.distance > 0.000001;
       sample.action = false;
+      idleSeconds.current = 0;
       if (movement.distance > 0.000001) sample.yaw = Math.atan2(dx, dz);
       if (movement.arrived) {
         target.current = null; stop(); setMood('idle');
@@ -167,6 +177,7 @@ export function AnimalEntity({ animal, island }: AnimalEntityProps) {
       }
     } else {
       stop(); sample.action = mood === 'eat';
+      idleSeconds.current += dt;
       if (clock.current <= 0) {
         if (mood === 'eat') {
           setMood('idle'); sample.action = false; clock.current = 1 + Math.random();
@@ -178,6 +189,21 @@ export function AnimalEntity({ animal, island }: AnimalEntityProps) {
           else clock.current = 2 + Math.random() * 2;
         }
       }
+    }
+    const careActive = (currentAnimal.careEffectUntil ?? 0) > currentAt && Boolean(currentAnimal.careEffect);
+    const scared = currentAnimal.scaredUntil > currentAt;
+    const sleeping = updateAnimalSleepState(sleep.current, {
+      idleSeconds: idleSeconds.current,
+      hunger: currentAnimal.hunger,
+      moving: sample.moving,
+      disturbed: scared || careActive || Boolean(sample.action) || Boolean(target.current),
+    });
+    sample.state = animalVisualState(currentAnimal, mood, currentAt, sample.moving, sleeping);
+    if (sample.state === 'scared') {
+      const shake = Math.sin(currentAt * 0.045) * 0.035;
+      visual.current?.position.set(shake, 0, shake * 0.35);
+    } else {
+      visual.current?.position.set(0, 0, 0);
     }
     place();
   });
@@ -261,4 +287,14 @@ export function AnimalEntity({ animal, island }: AnimalEntityProps) {
       {mode === 'harvest' && animal.readyProduceCount > 0 && <mesh position={[0, animalScale + 0.55, 0]} onClick={harvest}><sphereGeometry args={[0.2]} /><meshBasicMaterial color="#ffd35a" transparent opacity={0.7} /></mesh>}
     </group>
   );
+}
+
+export function animalVisualState(animal: AnimalState, mood: Mood, at: number, moving: boolean, sleeping: boolean): SpriteMotion['state'] {
+  if (animal.scaredUntil > at) return 'scared';
+  if ((animal.careEffectUntil ?? 0) > at && animal.careEffect === 'dig') return 'dig';
+  if ((animal.careEffectUntil ?? 0) > at && ['heart', 'music', 'bubbles'].includes(animal.careEffect ?? '')) return 'happy';
+  if (mood === 'eat') return animal.species === 'pig' ? 'dig' : 'eat';
+  if (moving) return 'walk';
+  if (sleeping) return 'sleep';
+  return 'idle';
 }

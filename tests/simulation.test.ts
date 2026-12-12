@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { EQUIPMENT_CONFIG } from '../src/config/gameConfig';
 import { simulateGame, settleRaid, stageForAge } from '../src/engine/simulation';
+import { isSafePosition } from '../src/engine/locomotion';
 import { pirateIsVisible, sanitizePirateRaidOnRestore } from '../src/engine/pirates';
 import type { AnimalState, GameState, IslandId, IslandState, OrchardPlotState, PirateDifficultyMode, WorkerState } from '../src/types/game';
 
@@ -985,4 +986,97 @@ test('long cow settlement caps each island at six manure markers while conservin
   assert.equal(again.islands.island_meadow.manureDrops.length, 6);
   assert.equal(again.islands.island_meadow.manureDrops.reduce((sum, drop) => sum + (drop.amount ?? 1), 0), 42);
   assert.equal(next.islands.island_meadow.manureDrops.reduce((sum, drop) => sum + (drop.amount ?? 1), 0), 40);
+});
+
+function gatePen(state: GameState, gate: boolean) {
+  const structures = state.islands.island_meadow.structures;
+  for (let x = 2; x <= 5; x += 1) {
+    structures[`${x},2`] = { type: 'fence', placedAt: 0 };
+    structures[`${x},5`] = { type: 'fence', placedAt: 0 };
+  }
+  for (let z = 3; z < 5; z += 1) {
+    structures[`2,${z}`] = { type: 'fence', placedAt: 0 };
+    structures[`5,${z}`] = { type: 'fence', placedAt: 0 };
+  }
+  if (gate) structures['3,2'] = { type: 'fence_gate', placedAt: 0 };
+  state.islands.island_meadow.enclosedCells = ['3,3', '3,4', '4,3', '4,4'];
+}
+
+test('ranchers pass through a gate to complete each animal care task and manure pickup', () => {
+  const cases = [
+    { task: 'harvest', effect: 'harvest', animal: { readyProduceCount: 1 } },
+    { task: 'groom', effect: 'groom', animal: { cleanliness: 20 } },
+    { task: 'feed', effect: 'feed', animal: { hunger: 20 } },
+    { task: 'calm', effect: 'calm', animal: { scaredUntil: 100_000 } },
+    { task: 'manure', effect: 'harvest', animal: null },
+  ] as const;
+
+  for (const scenario of cases) {
+    const state = baseState();
+    gatePen(state, true);
+    if (scenario.animal) state.animals = [animal({
+      id: scenario.task,
+      species: 'cow',
+      x: 3.5,
+      z: 3.5,
+      inEnclosure: true,
+      isAdult: false,
+      produceTimer: 0,
+      ...scenario.animal,
+    })];
+    else state.islands.island_meadow.manureDrops = [{ id: 'inside', x: 3.5, z: 3.5, createdAt: 0, amount: 1 }];
+    // The one completed task exhausts the worker, forcing the same route back
+    // out of the pen to the rest point.
+    state.workers = [worker({ x: 3.5, z: 1.5, stamina: scenario.task === 'manure' ? 19 : 100 })];
+
+    let next = state;
+    let sawWork = false;
+    let enteredPen = false;
+    let exitedPen = false;
+    for (let frame = 1; frame <= 1_600; frame += 1) {
+      next = simulateGame(next, 0.05, 1_000 + frame * 50, fixedRandom(0.99));
+      const member = next.workers[0];
+      const walkable = (x: number, z: number) => {
+        if (x < 0 || z < 0 || x >= 8 || z >= 8) return false;
+        const structure = next.islands.island_meadow.structures[Math.floor(x) + ',' + Math.floor(z)];
+        return !structure || structure.type === 'fence_gate';
+      };
+      assert.ok(isSafePosition([member.x, member.z], walkable, 0.25), `${scenario.task}: worker clipped a fence at frame ${frame}`);
+      enteredPen ||= member.z > 2.25 && member.z < 4.75;
+      sawWork ||= member.actionEffect === scenario.effect;
+      if (scenario.task === 'manure' && next.islands.island_meadow.manureDrops.length === 0) sawWork = true;
+      exitedPen ||= sawWork && member.z > 5.25 && member.state === 'resting';
+      if ((scenario.task === 'manure' && exitedPen) || (scenario.task !== 'manure' && sawWork)) break;
+    }
+
+    assert.equal(enteredPen, true, scenario.task);
+    assert.equal(sawWork, true, `${scenario.task}; final worker=${JSON.stringify(next.workers[0])}`);
+    if (scenario.task === 'manure') assert.equal(exitedPen, true, scenario.task);
+    if (scenario.task === 'harvest') assert.equal(next.inventory.milk, 1);
+    if (scenario.task === 'groom') assert.equal(next.animals[0].cleanliness, 100);
+    if (scenario.task === 'feed') assert.ok(next.animals[0].hunger >= 49);
+    if (scenario.task === 'calm') assert.equal(next.animals[0].scaredUntil, 0);
+    if (scenario.task === 'manure') {
+      assert.equal(next.islands.island_meadow.manureDrops.length, 0);
+      assert.equal(next.inventory.fertilizer, 1);
+    }
+  }
+});
+
+test('a sealed pen without a gate skips unreachable manure and still cares for outside animals', () => {
+  const state = baseState();
+  gatePen(state, false);
+  state.animals = [
+    animal({ id: 'inside', species: 'cow', x: 3.5, z: 3.5, inEnclosure: true, readyProduceCount: 1, isAdult: false, produceTimer: 0 }),
+    animal({ id: 'outside', species: 'cow', x: 6.5, z: 1.5, hunger: 20, isAdult: false, produceTimer: 0 }),
+  ];
+  state.islands.island_meadow.manureDrops = [{ id: 'blocked', x: 3.5, z: 3.5, createdAt: 0, amount: 1 }];
+  state.workers = [worker({ x: 3.5, z: 1.5 })];
+
+  const next = simulateGame(state, 8, 9_000, fixedRandom(0.99));
+  assert.ok((next.animals.find(value => value.id === 'outside')?.hunger ?? 0) >= 49,
+    `reachable outside care was skipped: ${JSON.stringify({ worker: next.workers[0], animals: next.animals })}`);
+  assert.equal(next.animals.find(value => value.id === 'inside')?.readyProduceCount, 1);
+  assert.equal(next.islands.island_meadow.manureDrops.length, 1);
+  assert.equal(next.inventory.fertilizer ?? 0, 0);
 });

@@ -3,6 +3,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { chromium, type Page } from '@playwright/test';
 import { createServer } from 'vite';
 import { createApp } from '../server/src/app';
+import type { LeaderboardResponse } from '../shared/protocol';
 import { ITEM_IDS, ITEM_NAMES } from '../src/engine/items';
 import { withTestDatabase } from './test-database';
 
@@ -101,7 +102,8 @@ try {
   await page.evaluate(ids => { const store = (window as any).__store; const s = store.getState(); store.setState({ level: 8, xp: 10000, coins: 50000, animals: [], inventory: Object.fromEntries(ids.map(id => [id, 2])), pirateRaid: { ...s.pirateRaid, phase: 'peace', pirates: [], nextEligibleAt: Date.now() + 3600000 } }); }, ITEM_IDS);
   await page.getByRole('button', { name: /建造/, exact: true }).click();
   const buildNames = await page.locator('.palette-item strong').allTextContents();
-  assert.equal(buildNames.length, 9);
+  assert.equal(buildNames.length, 10);
+  assert.equal(buildNames.indexOf('木栅栏门'), buildNames.indexOf('木栅栏') + 1, '木栅栏门 must sit immediately beside 木栅栏');
   assert.ok(buildNames.every(name => !/废墟|焦黑树桩/.test(name)));
   assert.ok(!/废墟|焦黑树桩/.test(await page.locator('.xp-block').getAttribute('title') ?? ''));
   await screenshot('build-catalog');
@@ -215,9 +217,9 @@ try {
   report.shipTargets = shipTargets;
 
   // Register against the isolated real backend, then verify both survival boards at exact boundaries.
-  await page.getByRole('button', { name: '经营中心' }).click();
-  await page.getByRole('tab', { name: '联机', exact: true }).click();
-  await page.getByRole('tab', { name: '账号', exact: true }).click();
+  await page.getByRole('button', { name: '联机', exact: true }).click();
+  const riskGuide = await page.locator('.p4-risk-guide').innerText();
+  assert.match(riskGuide, /0–7 天[\s\S]*治愈[\s\S]*7–30 天[\s\S]*普通[\s\S]*30 天后[\s\S]*危险/);
   await page.getByRole('button', { name: '首次联机？创建账号' }).click();
   await page.getByLabel('岛主昵称', { exact: true }).fill('巡检岛主');
   await page.getByLabel('账号', { exact: true }).fill('checklist_v2');
@@ -225,30 +227,49 @@ try {
   await page.getByRole('button', { name: '创建账号并载入云档' }).click();
   await page.waitForFunction(() => (window as any).__store.getState().marketIdentity?.id);
   const foundedAt = clock;
-  await page.getByRole('tab', { name: '排行榜', exact: true }).click();
+  await page.getByRole('tab', { name: '港湾总览', exact: true }).click();
+  await page.locator('.p4-progress-labels').waitFor();
+  const milestones = await page.locator('.p4-progress-labels span').allTextContents();
+  assert.deepEqual(milestones, ['0 天', '7 天', '30 天']);
+  await page.getByRole('tab', { name: '海域榜单', exact: true }).click();
   const boards = [];
-  for (const [age, stage] of [[0, '治愈'], [7 * 86400000 - 1, '治愈'], [7 * 86400000, '普通'], [30 * 86400000 - 1, '普通'], [30 * 86400000, '危险']] as const) {
+  for (const [age, stage] of [[0, '治愈'], [7 * 86400000 - 1000, '治愈'], [7 * 86400000, '普通'], [30 * 86400000 - 1000, '普通'], [30 * 86400000, '危险']] as const) {
     clock = foundedAt + age;
+    // The new hall exposes the server stage in its account strip, not a row icon.
+    // Synchronize after advancing the isolated server clock before reading it.
+    const synced = page.waitForResponse(response => new URL(response.url()).pathname === '/api/save/sync' && response.request().method() === 'PUT' && response.ok());
+    await page.getByRole('button', { name: '同步云档', exact: true }).click();
+    await synced;
+    const stageChip = page.locator('.p4-account-strip .p4-stage-chip').filter({ hasText: stage + '海域' });
+    await stageChip.waitFor();
     for (const label of ['当前存活', '历史最长']) {
-      const response = page.waitForResponse(response => response.url().includes('/api/leaderboard/survival') && response.ok());
+      const tab = label === '当前存活' ? 'current' : 'best';
+      const response = page.waitForResponse(response => {
+        const url = new URL(response.url());
+        return url.pathname === '/api/leaderboard/survival' && url.searchParams.get('tab') === tab && response.ok();
+      });
       await page.getByRole('tab', { name: label, exact: true }).click();
-      await response;
-      await page.locator('.p2-survival-stage').waitFor();
-      await page.waitForFunction(expected => document.querySelector('.p2-survival-stage')?.getAttribute('title') === expected, '当前阶段：' + stage);
-      const guide = await page.locator('.p2-survival-guide').innerText();
-      assert.match(guide, /7 天.*30 天.*服务端权威计时/);
-      const icon = await page.locator('.p2-survival-stage').getAttribute('title');
-      assert.equal(icon, '当前阶段：' + stage);
-      assert.equal(await page.getByRole('img', { name: icon!, exact: true }).count(), 1);
-      boards.push({ ageMs: age, board: label, guide, icon });
+      const result = await (await response).json() as LeaderboardResponse;
+      const ownEntry = result.entries.find(entry => entry.nickname === '巡检岛主');
+      assert.ok(ownEntry, 'the authenticated islander must remain on both survival boards');
+      assert.equal(ownEntry.survivalSeconds, Math.floor(age / 1000));
+      assert.equal(ownEntry.pirateStage, { 治愈: 'cozy', 普通: 'normal', 危险: 'danger' }[stage]);
+      await page.locator('.p4-podium-card,.p4-board-row').filter({ hasText: '巡检岛主' }).waitFor();
+      const chip = await stageChip.innerText();
+      assert.match(chip, new RegExp(stage + '海域'));
+      boards.push({ ageMs: age, board: label, guide: riskGuide, milestones, stage: chip, serverStage: ownEntry.pirateStage });
       if (age === 30 * 86400000) await screenshot('survival-' + (label === '当前存活' ? 'current' : 'best'));
     }
   }
   report.survivalBoards = boards;
   // Marketplace labels use the same catalog without submitting synthetic inventory to the server.
   await page.evaluate(ids => { const store = (window as any).__store; store.setState({ inventory: Object.fromEntries(ids.map(id => [id, 1])) }); }, ITEM_IDS);
-  await page.getByRole('tab', { name: '交易市场', exact: true }).click();
-  const marketNames = (await page.getByRole('combobox', { name: '选择挂单商品' }).locator('option').allTextContents()).slice(1).map(text => text.split(' · 库存')[0]);
+  await page.getByRole('tab', { name: '海港交易所', exact: true }).click();
+  await page.locator('.p4-publish-button').click();
+  const drawer = page.locator('.p4-listing-drawer');
+  await drawer.waitFor();
+  await drawer.locator('.p4-choice-categories').getByRole('button', { name: '全部', exact: true }).click();
+  const marketNames = await drawer.locator('.p4-choice-grid button > span:not(.item-icon-badge)').allTextContents();
   assert.deepEqual(marketNames, merchantNames);
   report.marketNames = marketNames;
   await screenshot('market-catalog');

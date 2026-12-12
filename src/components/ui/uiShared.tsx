@@ -15,6 +15,7 @@ export const buildItems = (Object.keys(BUILD_CONFIG) as BuildableType[]).filter(
 export const produceNames: Record<ProduceType, string> = ITEM_NAMES;
 export const buildDescriptions: Record<BuildableType, string> = {
   fence: '围成闭合牧场，圈内产速 +25%',
+  fence_gate: '保持围栏闭合，员工可进出，动物无法逃出',
   hay_trough: '附近成长 +40%，产速 +20%',
   barn_shed: '每 8 秒自动收获本岛产物，每岛限一座',
   tree_oak: '为草地添一片树荫',

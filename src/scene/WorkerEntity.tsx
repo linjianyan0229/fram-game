@@ -73,11 +73,17 @@ export function WorkerEntity({ worker, island }: { worker: WorkerState; island: 
       const from = position.current;
       const currentIsland = state.islands[current.islandId];
       const goal: [number, number] = [current.x, current.z];
-      const outside = ([x, z]: readonly [number, number]) => x < 0.25 || z < 0.25
-        || x > currentIsland.gridSize - 0.25 || z > currentIsland.gridSize - 0.25;
-      // Follow the next safe bend; legacy off-island positions can still walk home.
-      const waypoint = groundRoute(currentIsland, from, goal)[0]
-        ?? (outside(from) || outside(goal) ? goal : from);
+      const route = groundRoute(currentIsland, from, goal, { passGates: true });
+      const waypoint = route[0];
+      if (!waypoint) {
+        position.current = from;
+        sample.speed = 0; sample.moving = false; sample.action = false; sample.state = 'rest';
+        const local = gridToLocal(from[0], from[1], island.gridSize, island.id);
+        node.position.set(local[0], 0.72, local[2]);
+        node.userData.moving = false;
+        node.userData.distance = sample.distance;
+        return;
+      }
       const movement = stepLocomotion(from, waypoint, sample.speed ?? 0, dt,
         current.state === 'moving' ? 2.6 : 3.2, 0.38);
       position.current = movement.position;
@@ -92,6 +98,7 @@ export function WorkerEntity({ worker, island }: { worker: WorkerState; island: 
       if (Math.hypot(lookX, lookZ) > 0.02) sample.yaw = Math.atan2(lookX, lookZ);
     }
     sample.action = current.state === 'working' || current.state === 'fighting';
+    sample.state = workerVisualState(current.role, current.state, current.actionEffect, sample.moving);
     const local = gridToLocal(position.current[0], position.current[1], island.gridSize, island.id);
     node.position.set(local[0], 0.72, local[2]);
     node.userData.moving = sample.moving;
@@ -126,4 +133,20 @@ export function WorkerEntity({ worker, island }: { worker: WorkerState; island: 
       <circleGeometry args={[0.12, 12]} /><meshBasicMaterial color="#f0c758" />
     </mesh></Billboard>}
   </group>;
+}
+
+function workerVisualState(role: WorkerState['role'], state: WorkerState['state'], effect: WorkerState['actionEffect'], moving: boolean): SpriteMotion['state'] {
+  if (effect === 'rally') return role === 'guard' ? 'rally' : moving ? 'walk' : 'cheer';
+  if (state === 'fighting') return 'fight';
+  if (state === 'resting' || effect === 'rest') return 'rest';
+  if (moving || state === 'moving') return 'walk';
+  if (state !== 'working') return effect === 'safe' && role === 'guard' ? 'patrol_safe' : 'idle';
+  if (role === 'gardener') {
+    if (effect === 'water') return 'water';
+    if (effect === 'fertilize') return 'fertilize';
+    return effect === 'harvest' ? 'harvest' : 'work';
+  }
+  if (role === 'guard') return 'fight';
+  if (effect === 'harvest') return 'harvest';
+  return 'work';
 }

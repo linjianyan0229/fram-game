@@ -20,7 +20,7 @@ export const ASSETS = {
   captain: '/assets/sprites/npcs/merchant_captain.png',
   icons: {
     coin: '/assets/icons/icon_coin.png', map: '/assets/icons/icon_map.png', wool: '/assets/icons/icon_wool.png', milk: '/assets/icons/icon_milk.png', fence: '/assets/icons/icon_fence.png', hay: '/assets/icons/icon_hay.png',
-    egg: '/assets/icons/icon_egg.png', truffle: '/assets/icons/icon_truffle.png', alpaca_wool: '/assets/icons/icon_alpaca_wool.png', dewdrop: '/assets/icons/icon_dewdrop.png', apple: '/assets/icons/icon_apple.png', orange: '/assets/icons/icon_orange.png', coconut: '/assets/icons/icon_coconut.png', peach: '/assets/icons/icon_peach.png', fertilizer: '/assets/icons/icon_fertilizer.png', brush: '/assets/icons/icon_brush.png', watercan: '/assets/icons/icon_watercan.png', sword: '/assets/icons/icon_sword.png', shield: '/assets/icons/icon_shield.png', hat: '/assets/icons/icon_hat.png', chest: '/assets/icons/icon_chest.png', crook: '/assets/icons/icon_crook.png',
+    egg: '/assets/icons/icon_egg.png', truffle: '/assets/icons/icon_truffle.png', alpaca_wool: '/assets/icons/icon_alpaca_wool.png', dewdrop: '/assets/icons/icon_dewdrop.png', apple: '/assets/icons/icon_apple.png', orange: '/assets/icons/icon_orange.png', coconut: '/assets/icons/icon_coconut.png', peach: '/assets/icons/icon_peach.png', fertilizer: '/assets/icons/icon_fertilizer.png', brush: '/assets/icons/icon_brush.png', watercan: '/assets/icons/icon_watercan.png', sword: '/assets/icons/icon_sword.png', shield: '/assets/icons/icon_shield.png', hat: '/assets/icons/icon_hat.png', chest: '/assets/icons/icon_chest.png', crook: '/assets/icons/icon_crook.png', fence_gate: '/assets/icons/icon_fence_gate.png', harbor_chat: '/assets/icons/icon_harbor_chat.png',
     mode_cozy: '/assets/icons/icon_mode_cozy.png', mode_normal: '/assets/icons/icon_mode_normal.png', mode_danger: '/assets/icons/icon_mode_danger.png', hourglass: '/assets/icons/icon_hourglass.png', repair_hammer: '/assets/icons/icon_repair_hammer.png', warning_bell: '/assets/icons/icon_warning_bell.png', fire_damage: '/assets/icons/icon_fire_damage.png', skull_cross: '/assets/icons/icon_skull_cross.png',
   },
 } as const;
@@ -36,4 +36,12 @@ export const PRODUCE_ICON: Record<ProduceType, string> = {
   golden_egg: ASSETS.icons.egg, golden_wool: ASSETS.icons.wool, golden_milk: ASSETS.icons.milk, golden_truffle: ASSETS.icons.truffle, golden_alpaca_wool: ASSETS.icons.alpaca_wool, golden_dewdrop: ASSETS.icons.dewdrop, golden_apple: ASSETS.icons.apple, golden_orange: ASSETS.icons.orange, golden_coconut: ASSETS.icons.coconut, golden_peach: ASSETS.icons.peach,
 };
 
-export const BUILD_ICON: Record<BuildableType, string> = { fence: ASSETS.props.fence, hay_trough: ASSETS.props.trough, barn_shed: ASSETS.props.barn, tree_oak: ASSETS.props.oak, tree_palm: ASSETS.props.palm, bush_flower: ASSETS.props.flower, rock_mossy: ASSETS.props.rock, smithy: ASSETS.props.smithy, watchtower: ASSETS.pirates.watchtower, ruin_damaged: ASSETS.pirates.ruin, tree_stump_damaged: ASSETS.pirates.stump };
+export const EQUIPMENT_ICON: Record<string, string> = {
+  oak_crook: '/assets/icons/equip_oak_crook.png', golden_shears: '/assets/icons/equip_golden_shears.png',
+  copper_can: '/assets/icons/equip_copper_can.png', spirit_can: '/assets/icons/equip_spirit_can.png',
+  iron_sword: '/assets/icons/equip_iron_sword.png', pirate_cutlass: '/assets/icons/equip_pirate_cutlass.png',
+  straw_hat: '/assets/icons/equip_straw_hat.png', captain_hat: '/assets/icons/equip_captain_hat.png',
+  oak_shield: '/assets/icons/equip_oak_shield.png', clover_charm: '/assets/icons/equip_clover_charm.png',
+};
+
+export const BUILD_ICON: Record<BuildableType, string> = { fence_gate: ASSETS.icons.fence_gate, fence: ASSETS.props.fence, hay_trough: ASSETS.props.trough, barn_shed: ASSETS.props.barn, tree_oak: ASSETS.props.oak, tree_palm: ASSETS.props.palm, bush_flower: ASSETS.props.flower, rock_mossy: ASSETS.props.rock, smithy: ASSETS.props.smithy, watchtower: ASSETS.pirates.watchtower, ruin_damaged: ASSETS.pirates.ruin, tree_stump_damaged: ASSETS.pirates.stump };

@@ -7,8 +7,10 @@ import { randomUUID } from 'node:crypto';
 import { rebuildWorld } from '../../shared/rebuild';
 import type { GameState } from '../../src/types/game';
 import type { Pool } from 'pg';
-import type { MarketEvent, MarketListing, SaveResponse, ServerIslandState } from '../../shared/protocol';
+import type { MarketEvent, MarketListing, SaveResponse, ServerIslandState, OnlineRealtimeEvent } from '../../shared/protocol';
 import { readLeaderboard } from './leaderboard';
+import { moderateText } from './moderation';
+import { createSocialModule } from './social';
 import { hashPassword, normalizeCredentials, normalizeLogin, verifyPassword } from './auth';
 import { createDatabasePool, createInitialSave, ensureSchema, transaction, type DbExecutor, type ListingRow, type MailAttachment, type MailRow, type PlayerRow, type SaveRow } from './db';
 import { ApiError, LISTING_TTL_MS, MARKET_ITEMS, MAX_LISTING_QUANTITY, canonicalSave, derivedLevel, gameState, islandMetrics, liquidatedValue, isRecord, parseJsonObject, parseSave, pirateStageAt, readEquipmentBag, readInventory, record, replaceGameState, reportedPiratesDefeated, theoreticalCoinRate, withEquipmentBag, withInventory } from './domain';
@@ -175,7 +177,7 @@ export function createApp(options: AppOptions = {}): FastifyInstance {
   let closing = false;
   let timer: ReturnType<typeof setInterval> | undefined;
   let sweep: Promise<void> | undefined;
-  const broadcast = (event: MarketEvent, recipientId?: string): void => {
+  const broadcast = (event: OnlineRealtimeEvent, recipientId?: string): void => {
     if (closing) return;
     const payload = JSON.stringify(event);
     for (const connection of sockets) {
@@ -183,6 +185,7 @@ export function createApp(options: AppOptions = {}): FastifyInstance {
       try { connection.socket.send(payload); } catch { sockets.delete(connection); }
     }
   };
+  const social = createSocialModule({ app, db, now, sockets, broadcast });
   const cleanupTickets = (): void => { for (const [ticket, entry] of wsTickets) if (entry.expiresAt <= now()) wsTickets.delete(ticket); };
   const expire = async (timestamp: number): Promise<void> => {
     const notifications = await transaction(db, (client) => expireListings(client, timestamp));
@@ -217,6 +220,7 @@ export function createApp(options: AppOptions = {}): FastifyInstance {
     catch (error) { await closeOwnedPool(); db.off('error', poolError); throw error; }
     timer = setInterval(() => {
       cleanupTickets();
+      social.pruneRateLimits(now());
       if (closing || sweep) return;
       sweep = expire(now()).catch(() => { app.log.error('Background market expiration failed'); }).finally(() => { sweep = undefined; });
     }, 5 * 60_000);
@@ -284,14 +288,32 @@ export function createApp(options: AppOptions = {}): FastifyInstance {
     } }, (socket, request) => {
       const playerId = wsOwners.get(request); const client = socket as unknown as SocketLike;
       if (!playerId || closing) { client.close(1001); return; }
+      // Snapshot players already online before admitting this connection. It lets
+      // concurrent first-connect presence broadcasts avoid echoing the snapshot.
+      const existingConnections = [...sockets];
+      const existingPlayers = new Set(existingConnections.map(existing => existing.playerId));
       const connection = { socket: client, playerId };
+      const firstConnection = !existingPlayers.has(playerId);
       sockets.add(connection);
-      client.on('close', () => sockets.delete(connection));
-      client.on('error', () => sockets.delete(connection));
+      const detach = () => {
+        if (!sockets.delete(connection)) return;
+        if (![...sockets].some(existing => existing.playerId === playerId)) void social.presence(playerId, false);
+      };
+      client.on('close', detach);
+      client.on('error', detach);
+      if (firstConnection) void (async () => {
+        await social.presence(playerId, true, existingPlayers);
+        for (const peerId of await social.friendIds(playerId)) {
+          if (existingPlayers.has(peerId) && existingConnections.some(item => item.playerId === peerId && [...sockets].includes(item)))
+            broadcast({ type: 'presence_update', playerId: peerId, online: true }, playerId);
+        }
+      })();
     });
 
     app.post('/api/auth/register', authRoute, async (request, reply) => {
       const input = normalizeCredentials(request.body);
+      input.nickname = moderateText(input.nickname).slice(0, 24);
+      if (!input.nickname.trim()) throw new ApiError(400, 'INVALID_NICKNAME', 'nickname must not be empty after moderation');
       const timestamp = now(); const id = randomUUID();
       const passwordHash = hashPassword(input.password);
       try {
@@ -311,6 +333,8 @@ export function createApp(options: AppOptions = {}): FastifyInstance {
       if (!row || !verifyPassword(input.password, row.password_hash)) throw new ApiError(401, 'INVALID_LOGIN', 'username or password is incorrect');
       return { token: app.jwt.sign({ sub: row.id, username: row.username }), tokenType: 'Bearer', expiresIn: 604800, player: { id: row.id, username: row.username, nickname: row.nickname, coins: row.coins } };
     });
+    social.registerRoutes(auth);
+
     app.get('/api/save', async (request) => {
       const playerId = await auth(request);
       if (queryString((request.query as Query).mode) === 'offline') throw new ApiError(409, 'MODE_ISOLATED', 'offline saves never enter the online service');

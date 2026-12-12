@@ -14,7 +14,7 @@ type PropAsset = { path: string; size: number; canvasSize: number; padding: numb
 function asset(path: string, meta: { scale: number; size: number; padding: number }): PropAsset {
   return { path, size: meta.scale, canvasSize: meta.size, padding: meta.padding };
 }
-const SPRITES: Record<Exclude<BuildableType, 'fence'>, PropAsset> = {
+const SPRITES: Record<Exclude<BuildableType, 'fence' | 'fence_gate'>, PropAsset> = {
   hay_trough: asset(ASSETS.props.trough, SPRITE_META.trough),
   barn_shed: asset(ASSETS.props.barn, SPRITE_META.barn),
   tree_oak: asset(ASSETS.props.oak, SPRITE_META.oak),
@@ -27,7 +27,7 @@ const SPRITES: Record<Exclude<BuildableType, 'fence'>, PropAsset> = {
   tree_stump_damaged: { path: ASSETS.pirates.stump, size: 1.4, canvasSize: 256, padding: 8 },
 };
 
-export const PropBillboard = memo(function PropBillboard({ type, position, placedAt, onClick }: { type: Exclude<BuildableType, 'fence'>; position: [number, number, number]; placedAt: number; onClick?: (event: ThreeEvent<MouseEvent>) => void }) {
+export const PropBillboard = memo(function PropBillboard({ type, position, placedAt, onClick }: { type: Exclude<BuildableType, 'fence' | 'fence_gate'>; position: [number, number, number]; placedAt: number; onClick?: (event: ThreeEvent<MouseEvent>) => void }) {
   const sprite = SPRITES[type];
   const group = useRef<Group>(null);
   useFrame(() => { if (group.current) group.current.scale.setScalar(popScale(placedAt)); });

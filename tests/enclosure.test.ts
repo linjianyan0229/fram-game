@@ -30,6 +30,14 @@ test('a closed fence ring encloses only its interior cells', () => {
   assert.deepEqual(getEnclosedCells(islandWith(structures)), ['2,2', '2,3', '3,2', '3,3']);
 });
 
+test('a fence gate completes the enclosure and remains a boundary cell', () => {
+  const structures = squareFenceRing();
+  structures['2,1'] = { type: 'fence_gate', placedAt: 1 };
+
+  assert.deepEqual(getEnclosedCells(islandWith(structures)), ['2,2', '2,3', '3,2', '3,3']);
+  assert.equal(getEnclosedCells(islandWith(structures)).includes('2,1'), false);
+});
+
 test('a gap in the ring reconnects the interior to the outside', () => {
   const structures = squareFenceRing();
   delete structures['2,1'];

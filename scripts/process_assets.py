@@ -424,31 +424,266 @@ def build_multiview_atlas(entity_key: str, category: str, world_scale: float) ->
             "usage": "Shared 4x3 atlas: rows front/back/side, columns stride frames 0-3"}
 
 
-def build_preview_contact_sheet(entries: list[dict], out_path: Path, cols: int = 6) -> None:
+def process_turn16_atlas(
+    raw_filename: str,
+    entity_key: str,
+    category: str,
+    world_scale: float,
+    description: str,
+    chroma: Literal["green", "magenta"] = "green",
+) -> dict:
+    """Slice a 3x3 (9 semicircle angles 0..180 deg) sheet and pack into a 768x768 atlas_16dir.png."""
+    img = Image.open(RAW_DIR / raw_filename).convert("RGBA")
+    full_arr = np.array(img)
+    full_keyed = remove_chroma_green(full_arr) if chroma == "green" else remove_chroma_magenta(full_arr)
+    fg_mask = full_keyed[:, :, 3] > 0
+    col_splits = find_clean_splits(fg_mask, 3, axis=1)
+    row_splits = find_clean_splits(fg_mask, 3, axis=0)
+
+    crops: list[tuple[int, int, Image.Image, tuple[int, int]]] = []
+    for r in range(3):
+        for c in range(3):
+            x0, x1 = col_splits[c], col_splits[c + 1]
+            y0, y1 = row_splits[r], row_splits[r + 1]
+            keyed = remove_small_specks(full_keyed[y0:y1, x0:x1], min_pixels=80)
+            bx0, by0, bx1, by1 = get_alpha_bbox(keyed)
+            cropped = Image.fromarray(keyed[by0:by1, bx0:bx1], mode="RGBA")
+            crops.append((c, r, cropped, (bx1 - bx0, by1 - by0)))
+
+    cell_size = 256
+    pad = 8
+    max_dim = max(max(cw, ch) for _, _, _, (cw, ch) in crops)
+    forced_scale = (cell_size - pad * 2) / max_dim
+
+    atlas = Image.new("RGBA", (cell_size * 3, cell_size * 3), (0, 0, 0, 0))
+    for c, r, cropped, _ in crops:
+        cell_img, _ = place_in_canvas(cropped, canvas_size=cell_size, align="bottom", pad=pad, forced_scale=forced_scale)
+        atlas.paste(cell_img, (c * cell_size, r * cell_size))
+
+    rel_path = f"sprites/anim/{entity_key}/atlas_16dir.png"
+    out_path = OUT_BASE / rel_path
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    atlas.save(out_path, format="PNG", optimize=True)
+    print(f"  [OK] {entity_key + '_atlas_16dir':26s} -> public/assets/{rel_path} (768x768, 9 dirs + mirror = 16-dir)")
+    return {
+        "id": f"{entity_key}_atlas_16dir",
+        "category": category,
+        "batch": 4,
+        "path": f"/assets/{rel_path}",
+        "sourceRaw": f"/assets/raw/{raw_filename}",
+        "width": cell_size * 3,
+        "height": cell_size * 3,
+        "cols": 3,
+        "rows": 3,
+        "cellSize": cell_size,
+        "dirs": 9,
+        "mirrorSide": True,
+        "atlasType": "16dir",
+        "anchor": "bottom-center",
+        "bottomPaddingPx": pad,
+        "recommendedWorldScale": world_scale,
+        "worldScale": world_scale,
+        "spriteTo3DMode": "multiview-16dir",
+        "usage": f"{description} — 3x3 atlas of 9 semicircle angles (0..180 deg, step 22.5 deg; mirror for 16 directions)",
+    }
+
+
+def process_states_sheet(
+    raw_filename: str,
+    rows_spec: list[dict],
+    chroma: Literal["green", "magenta"] = "green",
+) -> list[dict]:
+    """Slice a 4xN multi-entity pose sheet and pack one 1024x256 (4x1) atlas_states.png per entity row."""
+    img = Image.open(RAW_DIR / raw_filename).convert("RGBA")
+    full_arr = np.array(img)
+    full_keyed = remove_chroma_green(full_arr) if chroma == "green" else remove_chroma_magenta(full_arr)
+    fg_mask = full_keyed[:, :, 3] > 0
+    num_rows = len(rows_spec)
+    col_splits = find_clean_splits(fg_mask, 4, axis=1)
+    row_splits = find_clean_splits(fg_mask, num_rows, axis=0)
+
+    cell_size = 256
+    pad = 8
+    entries: list[dict] = []
+    for r, spec in enumerate(rows_spec):
+        entity_key = spec["entity"]
+        crops: list[tuple[int, Image.Image, tuple[int, int]]] = []
+        for c in range(4):
+            x0, x1 = col_splits[c], col_splits[c + 1]
+            y0, y1 = row_splits[r], row_splits[r + 1]
+            keyed = remove_small_specks(full_keyed[y0:y1, x0:x1], min_pixels=80)
+            bx0, by0, bx1, by1 = get_alpha_bbox(keyed)
+            cropped = Image.fromarray(keyed[by0:by1, bx0:bx1], mode="RGBA")
+            crops.append((c, cropped, (bx1 - bx0, by1 - by0)))
+
+        max_dim = max(max(cw, ch) for _, _, (cw, ch) in crops)
+        forced_scale = (cell_size - pad * 2) / max_dim
+        atlas = Image.new("RGBA", (cell_size * 4, cell_size), (0, 0, 0, 0))
+        for c, cropped, _ in crops:
+            cell_img, _ = place_in_canvas(cropped, canvas_size=cell_size, align="bottom", pad=pad, forced_scale=forced_scale)
+            atlas.paste(cell_img, (c * cell_size, 0))
+
+        rel_path = f"sprites/anim/{entity_key}/atlas_states.png"
+        out_path = OUT_BASE / rel_path
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        atlas.save(out_path, format="PNG", optimize=True)
+        states_str = ", ".join(spec["states"])
+        print(f"  [OK] {entity_key + '_atlas_states':26s} -> public/assets/{rel_path} (1024x256: {states_str})")
+        entries.append(
+            {
+                "id": f"{entity_key}_atlas_states",
+                "category": spec["category"],
+                "batch": 4,
+                "path": f"/assets/{rel_path}",
+                "sourceRaw": f"/assets/raw/{raw_filename}",
+                "width": cell_size * 4,
+                "height": cell_size,
+                "cols": 4,
+                "rows": 1,
+                "cellSize": cell_size,
+                "states": spec["states"],
+                "atlasType": "states",
+                "anchor": "bottom-center",
+                "bottomPaddingPx": pad,
+                "recommendedWorldScale": spec["worldScale"],
+                "worldScale": spec["worldScale"],
+                "spriteTo3DMode": "multiview-16dir",
+                "usage": f"{spec['description']} — 4x1 state pose atlas: [{states_str}]",
+            }
+        )
+    return entries
+
+
+def process_batch4() -> list[dict]:
+    """Process Batch 4 (v4.0): 12 equip/gate/chat icons + 11 16-dir atlases + 11 multi-state atlases."""
+    print("\n--- Batch 4 (v4.0: 12 Equip/Gate/Chat Icons + 11x 16-Dir Turnarounds + 11x State Atlases) ---\n")
+    batch4_assets: list[dict] = []
+
+    # B4-00. 10 Equipment Icons + Fence Gate + Harbor Chat (4x3 on magenta)
+    batch4_assets.extend(
+        process_grid_sheet(
+            "icons_equip_gate_4x3.jpg",
+            cols=4,
+            rows=3,
+            chroma="magenta",
+            cell_specs=[
+                {"id": "equip_oak_crook", "col": 0, "row": 0, "size": 128, "pad": 10, "align": "center", "category": "icon", "out": "icons/equip_oak_crook.png", "usage": "Oak shepherd crook equipment icon (common rancher weapon)"},
+                {"id": "equip_golden_shears", "col": 1, "row": 0, "size": 128, "pad": 10, "align": "center", "category": "icon", "out": "icons/equip_golden_shears.png", "usage": "Golden wool shears equipment icon (rare rancher weapon)"},
+                {"id": "equip_copper_can", "col": 2, "row": 0, "size": 128, "pad": 10, "align": "center", "category": "icon", "out": "icons/equip_copper_can.png", "usage": "Copper watering can equipment icon (uncommon gardener weapon)"},
+                {"id": "equip_spirit_can", "col": 3, "row": 0, "size": 128, "pad": 10, "align": "center", "category": "icon", "out": "icons/equip_spirit_can.png", "usage": "Spirit dewdrop watering can equipment icon (epic gardener weapon)"},
+                {"id": "equip_iron_sword", "col": 0, "row": 1, "size": 128, "pad": 10, "align": "center", "category": "icon", "out": "icons/equip_iron_sword.png", "usage": "Forged iron broadsword equipment icon (uncommon guard weapon)"},
+                {"id": "equip_pirate_cutlass", "col": 1, "row": 1, "size": 128, "pad": 10, "align": "center", "category": "icon", "out": "icons/equip_pirate_cutlass.png", "usage": "Pirate king cutlass equipment icon (epic guard weapon)"},
+                {"id": "equip_straw_hat", "col": 2, "row": 1, "size": 128, "pad": 10, "align": "center", "category": "icon", "out": "icons/equip_straw_hat.png", "usage": "Straw sunhat equipment icon (common universal hat)"},
+                {"id": "equip_captain_hat", "col": 3, "row": 1, "size": 128, "pad": 10, "align": "center", "category": "icon", "out": "icons/equip_captain_hat.png", "usage": "Naval captain tricorne hat equipment icon (rare universal hat)"},
+                {"id": "equip_oak_shield", "col": 0, "row": 2, "size": 128, "pad": 10, "align": "center", "category": "icon", "out": "icons/equip_oak_shield.png", "usage": "Oak round shield equipment icon (uncommon guard accessory)"},
+                {"id": "equip_clover_charm", "col": 1, "row": 2, "size": 128, "pad": 10, "align": "center", "category": "icon", "out": "icons/equip_clover_charm.png", "usage": "Lucky four-leaf clover charm equipment icon (rare universal accessory)"},
+                {"id": "icon_fence_gate", "col": 2, "row": 2, "size": 128, "pad": 10, "align": "center", "category": "icon", "out": "icons/icon_fence_gate.png", "usage": "Wooden fence gate build tool icon (allows workers inside enclosed pastures)"},
+                {"id": "icon_harbor_chat", "col": 3, "row": 2, "size": 128, "pad": 10, "align": "center", "category": "icon", "out": "icons/icon_harbor_chat.png", "usage": "Online harbor social & chat channel icon"},
+            ],
+        )
+    )
+
+    # B4-01 ~ B4-11. All 11 Core Entities 16-Direction Turnaround Atlases (3x3 = 9 angles + mirror)
+    turn16_specs: list[tuple[str, str, str, float, str, Literal["green", "magenta"]]] = [
+        ("turn16_chicken.jpg", "chicken", "animal_anim", 1.05, "Adult farm hen 16-direction turnaround", "green"),
+        ("turn16_pig.jpg", "pig", "animal_anim", 1.35, "Adult truffle pig 16-direction turnaround", "green"),
+        ("turn16_alpaca.jpg", "alpaca", "animal_anim", 1.55, "Adult cloud alpaca 16-direction turnaround", "green"),
+        ("turn16_deer.jpg", "deer", "animal_anim", 1.65, "Adult starlight deer 16-direction turnaround", "green"),
+        ("turn16_sheep.jpg", "sheep", "animal_anim", 1.35, "Adult fluffy sheep 16-direction turnaround", "green"),
+        ("turn16_cow.jpg", "cow", "animal_anim", 1.55, "Adult dairy cow 16-direction turnaround", "green"),
+        ("turn16_rancher.jpg", "rancher", "worker_anim", 1.35, "Island rancher 16-direction turnaround", "green"),
+        ("turn16_gardener.jpg", "gardener", "worker_anim", 1.35, "Orchard gardener 16-direction turnaround", "magenta"),
+        ("turn16_guard.jpg", "guard", "worker_anim", 1.35, "Island guard 16-direction turnaround", "green"),
+        ("turn16_pirate.jpg", "pirate", "pirate_anim", 1.8, "Pirate raider 16-direction turnaround", "green"),
+        ("turn16_pirate_boss.jpg", "pirate_boss", "pirate_anim", 2.35, "Pirate captain boss 16-direction turnaround", "green"),
+    ]
+    for raw_file, entity_key, cat, scale, desc, chroma in turn16_specs:
+        batch4_assets.append(process_turn16_atlas(raw_file, entity_key, cat, scale, desc, chroma=chroma))
+
+    # B4-12 ~ B4-15. All 11 Core Entities Multi-State Pose Atlases (4x1 = 4 states per entity)
+    batch4_assets.extend(
+        process_states_sheet(
+            "states_animals_a.jpg",
+            [
+                {"entity": "chicken", "category": "animal_anim", "worldScale": 1.05, "states": ["eat", "happy", "scared", "sleep"], "description": "Adult farm hen"},
+                {"entity": "sheep", "category": "animal_anim", "worldScale": 1.35, "states": ["eat", "happy", "scared", "sleep"], "description": "Adult fluffy sheep"},
+                {"entity": "cow", "category": "animal_anim", "worldScale": 1.55, "states": ["eat", "happy", "scared", "sleep"], "description": "Adult dairy cow"},
+            ],
+            chroma="green",
+        )
+    )
+    batch4_assets.extend(
+        process_states_sheet(
+            "states_animals_b.jpg",
+            [
+                {"entity": "pig", "category": "animal_anim", "worldScale": 1.35, "states": ["dig", "happy", "scared", "sleep"], "description": "Adult truffle pig"},
+                {"entity": "alpaca", "category": "animal_anim", "worldScale": 1.55, "states": ["eat", "happy", "scared", "sleep"], "description": "Adult cloud alpaca"},
+                {"entity": "deer", "category": "animal_anim", "worldScale": 1.65, "states": ["eat", "happy", "scared", "sleep"], "description": "Adult starlight deer"},
+            ],
+            chroma="green",
+        )
+    )
+    batch4_assets.extend(
+        process_states_sheet(
+            "states_workers.jpg",
+            [
+                {"entity": "rancher", "category": "worker_anim", "worldScale": 1.35, "states": ["work", "harvest", "cheer", "rest"], "description": "Island rancher"},
+                {"entity": "gardener", "category": "worker_anim", "worldScale": 1.35, "states": ["water", "fertilize", "harvest", "rest"], "description": "Orchard gardener"},
+                {"entity": "guard", "category": "worker_anim", "worldScale": 1.35, "states": ["fight", "rally", "patrol_safe", "rest"], "description": "Island guard"},
+            ],
+            chroma="magenta",
+        )
+    )
+    batch4_assets.extend(
+        process_states_sheet(
+            "states_pirates.jpg",
+            [
+                {"entity": "pirate", "category": "pirate_anim", "worldScale": 1.8, "states": ["attack", "loot", "hit", "defeat"], "description": "Pirate raider"},
+                {"entity": "pirate_boss", "category": "pirate_anim", "worldScale": 2.35, "states": ["attack", "loot", "hit", "defeat"], "description": "Pirate captain boss"},
+            ],
+            chroma="green",
+        )
+    )
+
+    for item in batch4_assets:
+        item["batch"] = 4
+        if item["category"] == "icon":
+            item["spriteTo3DMode"] = "none"
+
+    build_preview_contact_sheet([a for a in batch4_assets if a["category"] == "icon"], ROOT / "docs" / "ASSET_PREVIEW_BATCH4_ICONS.png", cols=4)
+    build_preview_contact_sheet([a for a in batch4_assets if a.get("atlasType") == "16dir"], ROOT / "docs" / "ASSET_PREVIEW_BATCH4_16DIR.png", cols=4)
+    build_preview_contact_sheet([a for a in batch4_assets if a.get("atlasType") == "states"], ROOT / "docs" / "ASSET_PREVIEW_BATCH4_STATES.png", cols=2, tile_w=520, tile_h=150)
+    return batch4_assets
+
+
+def build_preview_contact_sheet(entries: list[dict], out_path: Path, cols: int = 6, tile_w: int = 220, tile_h: int | None = None) -> None:
     """Render a visual QA sheet showing every processed PNG over sky-blue & dark-slate."""
+    tile_h = tile_h or tile_w
     rows = (len(entries) + cols - 1) // cols
-    tile = 220
     header = 28
-    sheet = Image.new("RGB", (cols * tile, rows * (tile + header)), (32, 38, 48))
+    sheet = Image.new("RGB", (cols * tile_w, rows * (tile_h + header)), (32, 38, 48))
     draw = ImageDraw.Draw(sheet)
 
     for idx, entry in enumerate(entries):
         c = idx % cols
         r = idx // cols
-        x0 = c * tile
-        y0 = r * (tile + header)
+        x0 = c * tile_w
+        y0 = r * (tile_h + header)
 
         # Split background: left half sky-blue (in-game sea/sky), right half dark slate (reveals bright fringes)
-        draw.rectangle([x0, y0, x0 + tile // 2, y0 + tile], fill=(116, 196, 232))
-        draw.rectangle([x0 + tile // 2, y0, x0 + tile, y0 + tile], fill=(38, 44, 58))
-        draw.rectangle([x0, y0 + tile, x0 + tile, y0 + tile + header], fill=(24, 28, 36))
-        draw.rectangle([x0, y0, x0 + tile - 1, y0 + tile + header - 1], outline=(70, 80, 96))
+        draw.rectangle([x0, y0, x0 + tile_w // 2, y0 + tile_h], fill=(116, 196, 232))
+        draw.rectangle([x0 + tile_w // 2, y0, x0 + tile_w, y0 + tile_h], fill=(38, 44, 58))
+        draw.rectangle([x0, y0 + tile_h, x0 + tile_w, y0 + tile_h + header], fill=(24, 28, 36))
+        draw.rectangle([x0, y0, x0 + tile_w - 1, y0 + tile_h + header - 1], outline=(70, 80, 96))
 
         asset_path = ROOT / "public" / entry["path"].lstrip("/")
         im = Image.open(asset_path).convert("RGBA")
-        im_fit = im.resize((tile - 16, tile - 16), Image.Resampling.NEAREST)
-        sheet.paste(im_fit, (x0 + 8, y0 + 8), im_fit)
-        draw.text((x0 + 8, y0 + tile + 6), entry["id"], fill=(240, 235, 210))
+        scale = min((tile_w - 16) / im.width, (tile_h - 16) / im.height)
+        fit_w = max(1, int(round(im.width * scale)))
+        fit_h = max(1, int(round(im.height * scale)))
+        im_fit = im.resize((fit_w, fit_h), Image.Resampling.NEAREST)
+        sheet.paste(im_fit, (x0 + (tile_w - fit_w) // 2, y0 + (tile_h - fit_h) // 2), im_fit)
+        draw.text((x0 + 8, y0 + tile_h + 6), entry["id"], fill=(240, 235, 210))
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
     sheet.save(out_path, format="PNG")
@@ -849,9 +1084,13 @@ def main() -> None:
 
     manifest_assets.extend(batch2_assets)
     manifest_assets.extend(batch3_assets)
+    batch4_assets = process_batch4()
+    manifest_assets.extend(batch4_assets)
 
     # Annotate recommended rendering hint
     for item in manifest_assets:
+        if item.get("batch") == 4:
+            continue
         cat = item["category"]
         if cat in ("animal_anim", "worker_anim"):
             item["spriteTo3DMode"] = "multiview-hd2d"
@@ -870,14 +1109,14 @@ def main() -> None:
             "minFilter": "THREE.NearestFilter (pixel sprites) / THREE.LinearMipmapLinearFilter (painterly ocean & env textures)",
             "generateMipmaps": False,
             "alphaTest": 0.5,
-            "spriteFacingDefault": "MultiViewSprite selects front/back/side (+ flipX for left) relative to camera azimuth",
+            "spriteFacingDefault": "MultiViewSprite prefers 16-dir atlas_16dir.png (9 semicircle angles + flipX) & atlas_states.png, falling back to 4x3 or static sprites",
         },
         "totalProcessedAssets": len(manifest_assets),
-        "batchCounts": {"batch1": len(batch1_assets), "batch2": len(batch2_assets), "batch3": len(batch3_assets)},
+        "batchCounts": {"batch1": len(batch1_assets), "batch2": len(batch2_assets), "batch3": len(batch3_assets), "batch4": len(batch4_assets)},
         "assets": manifest_assets,
     }
-    MANIFEST_PATH.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
-    print(f"\nManifest written to: {MANIFEST_PATH} ({len(manifest_assets)} total assets: {len(batch1_assets)} Batch 1 + {len(batch2_assets)} Batch 2 + {len(batch3_assets)} Batch 3)")
+    MANIFEST_PATH.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    print(f"\nManifest written to: {MANIFEST_PATH} ({len(manifest_assets)} total assets: {len(batch1_assets)} Batch 1 + {len(batch2_assets)} Batch 2 + {len(batch3_assets)} Batch 3 + {len(batch4_assets)} Batch 4)")
 
     build_preview_contact_sheet(batch1_assets, ROOT / "docs" / "ASSET_PREVIEW.png", cols=6)
     build_preview_contact_sheet(batch2_assets, ROOT / "docs" / "ASSET_PREVIEW_BATCH2.png", cols=8)
@@ -894,5 +1133,15 @@ if __name__ == "__main__":
         manifest["totalProcessedAssets"] = len(manifest["assets"])
         manifest["batchCounts"]["batch3"] = sum(item.get("batch") == 3 for item in manifest["assets"])
         MANIFEST_PATH.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    elif "--batch4-only" in sys.argv:
+        manifest = json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
+        batch4_assets = process_batch4()
+        b4_ids = {item["id"] for item in batch4_assets}
+        manifest["assets"] = [item for item in manifest["assets"] if item.get("batch") != 4 and item["id"] not in b4_ids] + batch4_assets
+        manifest["totalProcessedAssets"] = len(manifest["assets"])
+        manifest["batchCounts"]["batch4"] = len(batch4_assets)
+        manifest["threeJsRenderingHints"]["spriteFacingDefault"] = "MultiViewSprite prefers 16-dir atlas_16dir.png (9 semicircle angles + flipX) & atlas_states.png, falling back to 4x3 or static sprites"
+        MANIFEST_PATH.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        print(f"\nManifest updated (--batch4-only): {manifest['totalProcessedAssets']} total assets (+{len(batch4_assets)} Batch 4)")
     else:
         main()

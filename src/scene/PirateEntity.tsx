@@ -4,7 +4,7 @@ import { useFrame, type ThreeEvent } from '@react-three/fiber';
 import type { Group, MeshBasicMaterial } from 'three';
 import { ASSETS } from '../config/assets';
 import { PIRATE_EXIT_MS } from '../engine/pirates';
-import { stepLocomotion } from '../engine/locomotion';
+import { selectPirateSpriteState, stepLocomotion } from '../engine/locomotion';
 import { groundRoute } from '../engine/navigation';
 import { useGameStore } from '../store/useGameStore';
 import type { IslandState, PirateUnit } from '../types/game';
@@ -23,29 +23,55 @@ export function PirateEntity({ pirate, island, presentationOnly = false }: { pir
     if (!group.current || !visual.current) return;
     const state = useGameStore.getState();
     const at = Date.now() + (state.playMode === 'online' ? state.serverClockOffsetMs : 0);
-    const dead = pirate.hp <= 0;
-    const progress = dead ? Math.min(1, Math.max(0, (at - (pirate.deadAt ?? at)) / PIRATE_EXIT_MS)) : 0;
+    const livePirate = state.pirateRaid.pirates.find(item => item.id === pirate.id) ?? pirate;
+    const dead = livePirate.hp <= 0;
+    const progress = dead ? Math.min(1, Math.max(0, (at - (livePirate.deadAt ?? at)) / PIRATE_EXIT_MS)) : 0;
     group.current.visible = (presentationOnly || state.pirateRaid.phase === 'raiding') && (!dead || progress < 1);
     if (!group.current.visible) return;
     const sample = motion.current;
+    sample.tint = undefined;
+    sample.opacity = 1 - progress;
     if (!dead) {
       const from = position.current;
-      const target: [number, number] = [pirate.x, pirate.z];
+      const target: [number, number] = [livePirate.x, livePirate.z];
       if (Math.hypot(target[0] - from[0], target[1] - from[1]) > 3) {
         position.current = target; sample.speed = 0; sample.moving = false;
       } else {
-        const waypoint = groundRoute(island, from, target)[0] ?? target;
-        const move = stepLocomotion(from, waypoint, sample.speed ?? 0, Math.min(delta, .05), 3.2, .32);
-        if (move.distance > 1e-6) sample.yaw = Math.atan2(move.position[0] - from[0], move.position[1] - from[1]);
-        position.current = move.position;
-        sample.speed = move.speed; sample.moving = move.distance > 1e-6;
-        sample.distance = (sample.distance ?? 0) + move.distance;
+        // Pirates do not pass gates. An unreachable target means stop, never
+        // substitute the blocked destination and visually walk through walls.
+        const waypoint = groundRoute(island, from, target, { passGates: false })[0];
+        if (waypoint) {
+          const move = stepLocomotion(from, waypoint, sample.speed ?? 0, Math.min(delta, .05), 3.2, .32);
+          if (move.distance > 1e-6) sample.yaw = Math.atan2(move.position[0] - from[0], move.position[1] - from[1]);
+          position.current = move.position;
+          sample.speed = move.speed; sample.moving = move.distance > 1e-6;
+          sample.distance = (sample.distance ?? 0) + move.distance;
+        } else {
+          sample.speed = 0; sample.moving = false;
+        }
       }
     } else { sample.moving = false; sample.speed = 0; }
+    const nearestGuard = livePirate.targetType === 'guard'
+      ? state.workers.filter(worker => worker.role === 'guard' && worker.islandId === livePirate.islandId && (worker.hp ?? 1) > 0)
+        .sort((a, b) => Math.hypot(a.x - position.current[0], a.z - position.current[1]) - Math.hypot(b.x - position.current[0], b.z - position.current[1]))[0]
+      : undefined;
+    const islandCenter = island.gridSize / 2;
+    const targetDistance = nearestGuard
+      ? Math.hypot(nearestGuard.x - position.current[0], nearestGuard.z - position.current[1])
+      : livePirate.targetType === 'hearth' ? Math.hypot(islandCenter - position.current[0], islandCenter - position.current[1]) : Infinity;
+    sample.state = selectPirateSpriteState({
+      hp: livePirate.hp, stunUntil: livePirate.stunUntil, targetType: livePirate.targetType,
+      stolenValue: livePirate.stolenValue, raidPhase: state.pirateRaid.phase, moving: sample.moving,
+      at, targetDistance, targetGuardFighting: nearestGuard?.state === 'fighting',
+      lastAttackAt: state.pirateRaid.lastAttackAt,
+    });
+    if (!dead && livePirate.stunUntil > at) sample.tint = '#fff4ce';
     const local = gridToLocal(...position.current, island.gridSize, island.id);
     group.current.position.set(local[0], .72, local[2]);
-    visual.current.position.set(-Math.sin(sample.yaw) * progress * .4, Math.sin(progress * Math.PI) * .5, -Math.cos(sample.yaw) * progress * .4);
-    visual.current.rotation.z = progress * -.85;
+    const hitPulse = !dead && livePirate.stunUntil > at ? .07 : 0;
+    visual.current.position.set(-Math.sin(sample.yaw) * progress * .4, Math.sin(progress * Math.PI) * .5,
+      -Math.cos(sample.yaw) * progress * .4 + hitPulse);
+    visual.current.rotation.z = progress * -.85 + hitPulse * 0.8;
     visual.current.scale.setScalar(1 - progress * .9);
     visual.current.traverse(object => {
       const material = (object as unknown as { material?: MeshBasicMaterial }).material;
@@ -57,7 +83,8 @@ export function PirateEntity({ pirate, island, presentationOnly = false }: { pir
     group.current.userData.exitProgress = progress;
   });
   const attack = (event: ThreeEvent<MouseEvent>) => {
-    if (pirate.hp <= 0) return;
+    const latest = useGameStore.getState().pirateRaid.pirates.find(item => item.id === pirate.id) ?? pirate;
+    if (latest.hp <= 0) return;
     event.stopPropagation();
     useGameStore.getState().playerAttack(pirate.id);
   };

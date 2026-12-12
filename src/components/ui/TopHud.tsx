@@ -1,6 +1,6 @@
 import { manureAmount } from '../../engine/manure';
 import { useEffect, useRef, useState } from 'react';
-import { Check, LocateFixed, RotateCcw, Save, Settings2, Volume2, VolumeX } from 'lucide-react';
+import { Check, Globe2, LocateFixed, RotateCcw, Save, Settings2, Volume2, VolumeX } from 'lucide-react';
 import { ASSETS } from '../../config/assets';
 import { BUILD_CONFIG, ISLAND_CONFIG, LEVEL_XP } from '../../config/gameConfig';
 import { useGameStore } from '../../store/useGameStore';
@@ -40,6 +40,9 @@ export function TopHud() {
   const pirateMode = useGameStore((state) => state.playMode === 'online' ? state.serverPirateMode : state.offlinePirateMode);
   const survival = useGameStore((state) => state.survival);
   const soundEnabled = useGameStore((state) => state.soundEnabled);
+  const onlineConnected = useGameStore((state) => state.onlineConnected);
+  const onlineUnread = useGameStore((state) => state.onlineUnread);
+  const marketIdentity = useGameStore((state) => state.marketIdentity);
   const market = useGameStore((state) => state.marketBonus);
   const setModal = useGameStore((state) => state.setModal);
   const harvestAll = useGameStore((state) => state.harvestAll);
@@ -84,7 +87,7 @@ export function TopHud() {
           </div>
           <div className="xp-meta muted" style={{ margin: '6px 0 0' }}>{island.name} · 畜牧 {count}/{islandCapacity(islandState).animals}</div>
         </div>
-        <button className="hud-mode-badge" type="button" aria-label="存档模式与联机中心" title={playMode === 'online' ? (pirateMode === 'danger' ? '已进入危险海域' : '距' + (pirateMode === 'cozy' ? '普通' : '危险') + '阶段还有 ' + Math.ceil(Math.max(0, (pirateMode === 'cozy' ? 7 : 30) * 86400 - survival.currentSurvivalSeconds) / 3600) + ' 小时') : '设置海盗难度或切换联机'} onClick={() => useGameStore.getState().openPhase2Panel(playMode === 'online' ? 'online' : 'settings')}>{playMode === 'online' ? '联机 · 存活 ' + Math.floor(survival.currentSurvivalSeconds / 86400) + '天' : '单机'} · {{ cozy: '🟢治愈', normal: '🟠普通', danger: '🔴危险' }[pirateMode]}</button>
+        <button className="hud-mode-badge" type="button" aria-label="存档模式与联机中心" title={playMode === 'online' ? (pirateMode === 'danger' ? '已进入危险海域' : '距' + (pirateMode === 'cozy' ? '普通' : '危险') + '阶段还有 ' + Math.ceil(Math.max(0, (pirateMode === 'cozy' ? 7 : 30) * 86400 - survival.currentSurvivalSeconds) / 3600) + ' 小时') : '设置海盗难度或切换联机'} onClick={() => playMode === 'online' ? useGameStore.getState().openOnlineModal('overview') : useGameStore.getState().openPhase2Panel('settings')}>{playMode === 'online' ? '联机 · 存活 ' + Math.floor(survival.currentSurvivalSeconds / 86400) + '天' : '单机'} · {{ cozy: '🟢治愈', normal: '🟠普通', danger: '🔴危险' }[pirateMode]}</button>
         <div className="inventory-row" style={{ flexWrap: 'wrap' }}>
           <span className="inventory-item"><PixelImage src={ASSETS.icons.wool} alt="羊毛" />×{number(inventory.wool)}</span>
           <span className="inventory-item"><PixelImage src={ASSETS.icons.milk} alt="牛奶" />×{number(inventory.milk)}</span>
@@ -97,7 +100,8 @@ export function TopHud() {
           <PixelImage src={ASSETS.props.ship} className="ship-mini" /><span>商船</span>{market.expiresAt > now && <span className="market-tag">×{market.multiplier}</span>}{tradeCount > 0 && <span className="count-badge">{tradeCount > 99 ? '99+' : tradeCount}</span>}
         </button>
         <button type="button" className="hud-action" aria-label="海图与切换岛屿" title="海图与切岛" onClick={() => setModal('map')}><PixelImage src={ASSETS.icons.map} />{!narrow && ' 海图'}</button>
-        <button type="button" className="hud-action" aria-label="经营中心" title="经营中心：畜牧、果园、人员、海盗与联机" onClick={() => { const state = useGameStore.getState(); state.openPhase2Panel('animals'); state.setModal('phase2'); }}><Settings2 size={18} aria-hidden="true" />{!narrow && ' 经营'}</button>
+        <button type="button" className="hud-action" aria-label="经营中心" title="经营中心：仓库、畜牧、果园、人员、岛屿、海盗与设置" onClick={() => { const state = useGameStore.getState(); state.openPhase2Panel('animals'); state.setModal('phase2'); }}><Settings2 size={18} aria-hidden="true" />{!narrow && ' 经营'}</button>
+        <button type="button" className="hud-action online" aria-label="联机" title="联机大厅" onClick={() => useGameStore.getState().openOnlineModal()}><Globe2 size={18} aria-hidden="true" />{!narrow && <span>联机</span>}{marketIdentity && <span className={'online-status-light ' + (onlineConnected ? 'connected' : 'reconnecting')} title={onlineConnected ? 'WebSocket 已连接' : '联机重连中'} aria-label={onlineConnected ? 'WebSocket 已连接' : '联机重连中'} />}{playMode === 'online' && (onlineUnread.mail + onlineUnread.friendRequests + onlineUnread.dm + onlineUnread.friendsChat) > 0 && <span className="count-badge">{Math.min(onlineUnread.mail + onlineUnread.friendRequests + onlineUnread.dm + onlineUnread.friendsChat, 100) > 99 ? '99+' : onlineUnread.mail + onlineUnread.friendRequests + onlineUnread.dm + onlineUnread.friendsChat}</span>}</button>
         <div className="hud-tools" style={{ position: 'static', flexWrap: 'wrap' }}>
           <button type="button" className="icon-button" aria-label={soundEnabled ? '关闭音效' : '开启音效'} aria-pressed={soundEnabled} title={soundEnabled ? '关闭音效' : '开启音效'} onClick={() => setSoundEnabled(!soundEnabled)}>{soundEnabled ? <Volume2 size={18} aria-hidden="true" /> : <VolumeX size={18} aria-hidden="true" />}</button>
           <button type="button" className="icon-button" aria-label="保存进度" title={saveStatus || '保存进度'} onClick={save}>{saveStatus === '已保存' ? <Check size={18} aria-hidden="true" /> : <Save size={18} aria-hidden="true" />}</button>

@@ -1,10 +1,60 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-12T02:22:07.380Z",
+  "generatedAt": "2026-12-12T07:35:10.393Z",
   "assetDirectory": "public/assets",
-  "assetCount": 172,
-  "manifestAssetCount": 145,
+  "assetCount": 222,
+  "manifestAssetCount": 179,
   "files": [
+    {
+      "path": "icons/equip_captain_hat.png",
+      "bytes": 13638,
+      "sha256": "542a032be692c2d867f269a033fa1f0299af9302536c9ea2d780dfedaed9473f"
+    },
+    {
+      "path": "icons/equip_clover_charm.png",
+      "bytes": 13405,
+      "sha256": "4688dbd2f8e45a8e7f4bef6d02e5bb9580880b77e13ac4b7d728b6ba29c6faa0"
+    },
+    {
+      "path": "icons/equip_copper_can.png",
+      "bytes": 13582,
+      "sha256": "b2c8f1eb7618d8db312bb8a9b81779674cef80ca11b84d8e5f5598ec07d98be6"
+    },
+    {
+      "path": "icons/equip_golden_shears.png",
+      "bytes": 9743,
+      "sha256": "c12f9ae56499bed88e27b68447c69dddb5951e1e8694a3517ae2df9f837c4f33"
+    },
+    {
+      "path": "icons/equip_iron_sword.png",
+      "bytes": 8696,
+      "sha256": "d6ad0205172e0d789928880ecd5872508b9934730b2faeeda9123b1a3e3db46f"
+    },
+    {
+      "path": "icons/equip_oak_crook.png",
+      "bytes": 7663,
+      "sha256": "426181627bad0355e000c4c2bc35fd38ce357c7ed88d974e00812261c43288df"
+    },
+    {
+      "path": "icons/equip_oak_shield.png",
+      "bytes": 22950,
+      "sha256": "c6694ce8b54adf2ae1b7697ab4a3f950ba15027017e2848df85d8ea1db73bc80"
+    },
+    {
+      "path": "icons/equip_pirate_cutlass.png",
+      "bytes": 7937,
+      "sha256": "3ce201e9cce40c7347374e1e08dfa7ce898bdbb2ba26aff58f6db3665173cbcd"
+    },
+    {
+      "path": "icons/equip_spirit_can.png",
+      "bytes": 17782,
+      "sha256": "ba1607e9246fd5fb8ce56b05c7c6970f3d76cf216afbc8913ffd05ab7b515de0"
+    },
+    {
+      "path": "icons/equip_straw_hat.png",
+      "bytes": 14822,
+      "sha256": "194b63c7d1defef92adb06950d0e13f225fd03d00a86ef2c6d1d234dd3fa7072"
+    },
     {
       "path": "icons/icon_alpaca_wool.png",
       "bytes": 12801,
@@ -56,6 +106,11 @@
       "sha256": "0d6b6ca1c0ddac0acc4e4cd08a2ee136ff4c5a688d729e8c28a33c31dea069fd"
     },
     {
+      "path": "icons/icon_fence_gate.png",
+      "bytes": 18248,
+      "sha256": "a11f1fbb8e84c2b149d6711e8d893a5c7e0f6dd1de16be5da3f08af0c10d79af"
+    },
+    {
       "path": "icons/icon_fertilizer.png",
       "bytes": 17793,
       "sha256": "cf8454108e50f649b8da5dba460000246d0634ce7c1e68434e40637de3b87862"
@@ -64,6 +119,11 @@
       "path": "icons/icon_fire_damage.png",
       "bytes": 10884,
       "sha256": "c7fe6b30a864d66d8a11f8860677f4fec263307b2421b1b559c5ea3dd766f8ff"
+    },
+    {
+      "path": "icons/icon_harbor_chat.png",
+      "bytes": 19160,
+      "sha256": "173fb9c7e94ea19177889c532625b883e32562e4ba99aa130d5e1ca406408689"
     },
     {
       "path": "icons/icon_hat.png",
@@ -176,6 +236,11 @@
       "sha256": "468576abbb2acd90b5815de3d7199665627b1077cbb532438bae23b9125feeca"
     },
     {
+      "path": "raw/icons_equip_gate_4x3.jpg",
+      "bytes": 1628754,
+      "sha256": "75b9e45bcce2053b94f8668474fd37c2d2cf07e31bb86f9143872c0a27919291"
+    },
+    {
       "path": "raw/icons_equipment_misc.jpg",
       "bytes": 1268242,
       "sha256": "e02ad30835bc8d22b76e4f28543a51a4d9e12ae057a108c9dcefddb97831e38f"
@@ -266,6 +331,26 @@
       "sha256": "48035639d245d1c8e0ccd89e1e6e8c6a2193dc3072bf76f3c869c4f55429a7d2"
     },
     {
+      "path": "raw/states_animals_a.jpg",
+      "bytes": 1782523,
+      "sha256": "5852bb9959b62d55e88ba29513cc96e676a1c33edcbb4f4dce70d2b93d607dd0"
+    },
+    {
+      "path": "raw/states_animals_b.jpg",
+      "bytes": 1788622,
+      "sha256": "d0efe2270fc10ad1614a4178fadbdab23a717bc292166ebff9a6133e69cd2858"
+    },
+    {
+      "path": "raw/states_pirates.jpg",
+      "bytes": 1784442,
+      "sha256": "11597f5a849f3b263db4c4bebd0089e7a91b352799fc973e0014680cc40a0fa9"
+    },
+    {
+      "path": "raw/states_workers.jpg",
+      "bytes": 2025634,
+      "sha256": "04794cb2308e84bff350b7f2b121c2939c43d95a15006c1d1b3085003812a1e3"
+    },
+    {
       "path": "raw/tile_grass.jpg",
       "bytes": 2476640,
       "sha256": "c57f2c16c3eee46f4721c8ca633cc6760b9caea753625b1d6228489f1579f8c1"
@@ -291,9 +376,94 @@
       "sha256": "625484d4f5bc74a6440944d3a01bfa6d8d74ce7a4cbe2856cdb56a588d96b86b"
     },
     {
+      "path": "raw/turn16_alpaca.jpg",
+      "bytes": 1657719,
+      "sha256": "bb08d4fd5f459637bab2418f7fc8c75cc5259d8b76181ef37a23d872363e5457"
+    },
+    {
+      "path": "raw/turn16_chicken.jpg",
+      "bytes": 1878102,
+      "sha256": "3eccabca208b9b87dea4aebb183cb82d7a982e5dfead0d8101cadeba4038438d"
+    },
+    {
+      "path": "raw/turn16_cow.jpg",
+      "bytes": 1689600,
+      "sha256": "68dac8736cacb016c9e781cfbb3dd93bed32e70625301b150b38efa5754b14f4"
+    },
+    {
+      "path": "raw/turn16_deer.jpg",
+      "bytes": 1691779,
+      "sha256": "b646a6a98587ab52de38172adc67aae410b3b2cd9b8e6b407a68821e6a4db1ac"
+    },
+    {
+      "path": "raw/turn16_gardener.jpg",
+      "bytes": 1745263,
+      "sha256": "2860c9b5a4b0da0c5fac2f73f3e032d6c8e72accf9538f04422d6cb5e1a5e79f"
+    },
+    {
+      "path": "raw/turn16_guard.jpg",
+      "bytes": 2213244,
+      "sha256": "b53a72a1de4581cccba1d787bede98047d2d37d8fb26bbde887d2aff2865bf14"
+    },
+    {
+      "path": "raw/turn16_pig.jpg",
+      "bytes": 1699464,
+      "sha256": "6ff780aeadd163c0d3dded16888dd813cd238fd9734a1a72a8cf8c33c9072fa7"
+    },
+    {
+      "path": "raw/turn16_pirate.jpg",
+      "bytes": 1747675,
+      "sha256": "1c5f96703b416ce46e0dd52927370de81bfc106e26177cb2da0f02e2509eca8b"
+    },
+    {
+      "path": "raw/turn16_pirate_boss.jpg",
+      "bytes": 2174410,
+      "sha256": "81dfbc101b4e4cd6ef82883ab5cffcda5d9026f7f126f82ec4c9e6c465c2a6b2"
+    },
+    {
+      "path": "raw/turn16_rancher.jpg",
+      "bytes": 2125724,
+      "sha256": "2f8596c00329286a8b033808ff2d173d34f6cad967ef7868b7010d08234f4f31"
+    },
+    {
+      "path": "raw/turn16_sheep.jpg",
+      "bytes": 1636600,
+      "sha256": "1e4629eb02519c8cab392cd3e6935a46af5ee45ec45073dc4d37a25f62440e99"
+    },
+    {
+      "path": "sprites/anim/alpaca/atlas_16dir.png",
+      "bytes": 388284,
+      "sha256": "1b2255af94884ceb423a9fcba8c7b92b38ca99ff6f7c4b91666bdeaa48f81827"
+    },
+    {
+      "path": "sprites/anim/alpaca/atlas_states.png",
+      "bytes": 252782,
+      "sha256": "b00775e3b08b9120b8d80a39f39637357db9c7b61128f1204cc63c27fbb3bc9a"
+    },
+    {
+      "path": "sprites/anim/chicken/atlas_16dir.png",
+      "bytes": 499217,
+      "sha256": "97e7a921f6dc70a231975ae2a9820046d685d0f55eafafb28647d5436c1d25c5"
+    },
+    {
+      "path": "sprites/anim/chicken/atlas_states.png",
+      "bytes": 255887,
+      "sha256": "37c553c3a53c4e16bd964465550bcb1918c50e6cb5fe094f8c383ee7f751ad00"
+    },
+    {
+      "path": "sprites/anim/cow/atlas_16dir.png",
+      "bytes": 398987,
+      "sha256": "857b2806f973dfbde16e0768c7a387e09eb5c941156fd051fe3ea908d48eade7"
+    },
+    {
       "path": "sprites/anim/cow/atlas_4x3.png",
       "bytes": 344216,
       "sha256": "6f33c63525091807550fa5f572f48ddb7a13cf5fd405f016ad1e5848ebcbf1f3"
+    },
+    {
+      "path": "sprites/anim/cow/atlas_states.png",
+      "bytes": 225783,
+      "sha256": "44c7cb28db7cf3d78e2b587452c7460d871841375ae7012cf712164a5e93d212"
     },
     {
       "path": "sprites/anim/cow/back_walk_0.png",
@@ -356,9 +526,39 @@
       "sha256": "dbbb603ff9805c3f2774db8f1bda619db8388388e7bdf94264294f7f5f29fe28"
     },
     {
+      "path": "sprites/anim/deer/atlas_16dir.png",
+      "bytes": 281072,
+      "sha256": "9950096bde887137b220327cf024df2e7faf345523c5851a37e9e306d03ab3e2"
+    },
+    {
+      "path": "sprites/anim/deer/atlas_states.png",
+      "bytes": 210048,
+      "sha256": "31a82d89c1fa0b47d0992ca5b320979a29e043cd76321364a70aa7c45fedc2ce"
+    },
+    {
+      "path": "sprites/anim/gardener/atlas_16dir.png",
+      "bytes": 452822,
+      "sha256": "ca44fe8937ee0e10d0c5d17dbdff480fbe6291c8b654fab9a1418f43c23ca925"
+    },
+    {
+      "path": "sprites/anim/gardener/atlas_states.png",
+      "bytes": 224018,
+      "sha256": "fb3efea9b56f180cc530bee6d6b952c0d2880f91c2ccde704be95a1cb0ed9648"
+    },
+    {
+      "path": "sprites/anim/guard/atlas_16dir.png",
+      "bytes": 466417,
+      "sha256": "cb6d1c5a8a182afb3859fc0e93df6aa21d467944d0f4a19ec3496cb49290b39a"
+    },
+    {
       "path": "sprites/anim/guard/atlas_4x3.png",
       "bytes": 611929,
       "sha256": "6fcf99cd5f430cfca184e314d642467001913e188f2a21d4597830e1f50b963c"
+    },
+    {
+      "path": "sprites/anim/guard/atlas_states.png",
+      "bytes": 217167,
+      "sha256": "0c4181ddfd880c37bf77705ad6e9b32af45582c569331255bc515a818c30d52b"
     },
     {
       "path": "sprites/anim/guard/back_walk_0.png",
@@ -421,9 +621,49 @@
       "sha256": "2876c23eec4cddaad7386241e6cba069964f3f1677c3c3d437b1c7f3ce0f9b3e"
     },
     {
+      "path": "sprites/anim/pig/atlas_16dir.png",
+      "bytes": 410208,
+      "sha256": "31811b31b8ae7856c214aa5f1f8a0d86fed707126d8b022e46f48bbfc9860157"
+    },
+    {
+      "path": "sprites/anim/pig/atlas_states.png",
+      "bytes": 205303,
+      "sha256": "0e140fa7cf437316d16e0d81e9be16ff51a0168f1762c47d9e7916e372f0299a"
+    },
+    {
+      "path": "sprites/anim/pirate/atlas_16dir.png",
+      "bytes": 458820,
+      "sha256": "b954803248759674bf8e6e92eb9f3da0032a2f505029128a170a4045d64fa6ba"
+    },
+    {
+      "path": "sprites/anim/pirate/atlas_states.png",
+      "bytes": 153020,
+      "sha256": "7c1cf3019f951deee7277126218d53c4a69f50169d88083703ba13e03ceea63b"
+    },
+    {
+      "path": "sprites/anim/pirate_boss/atlas_16dir.png",
+      "bytes": 469136,
+      "sha256": "84f9c6b525be0ea92cf817c20b638d3eabb592b4ac743bb4ee4eb693078c51ec"
+    },
+    {
+      "path": "sprites/anim/pirate_boss/atlas_states.png",
+      "bytes": 227477,
+      "sha256": "17eb1142a042ab6a1c16e904bda2677326dc13d66bc3a48307b179ac24cfe3cf"
+    },
+    {
+      "path": "sprites/anim/rancher/atlas_16dir.png",
+      "bytes": 461986,
+      "sha256": "6dbef5812aeb5936037e0b0e9afac691f5253574333044b6fd2687846e63ca5f"
+    },
+    {
       "path": "sprites/anim/rancher/atlas_4x3.png",
       "bytes": 581892,
       "sha256": "f09d01fb5c578d02bfc053965afad0be82370e5e6ecfeb6d59b67d885f01cb67"
+    },
+    {
+      "path": "sprites/anim/rancher/atlas_states.png",
+      "bytes": 204683,
+      "sha256": "2f56027d127eaf0892f5b6e7a4a26b8cee689169149614f2ea05552b1544859a"
     },
     {
       "path": "sprites/anim/rancher/back_walk_0.png",
@@ -486,9 +726,19 @@
       "sha256": "c78ec2138e860bfad9d38877d46f6c9017b3e048db4edc0f1a742f99f636eab1"
     },
     {
+      "path": "sprites/anim/sheep/atlas_16dir.png",
+      "bytes": 460575,
+      "sha256": "c707cb1b1a284e844c302879b24e932da7d7682125c535b949bc8d656e4f36a6"
+    },
+    {
       "path": "sprites/anim/sheep/atlas_4x3.png",
       "bytes": 472871,
       "sha256": "35eb3bc1bdd4478a88e60eb16b8ccd4583d14c07598d03d6eae8ceafd065607b"
+    },
+    {
+      "path": "sprites/anim/sheep/atlas_states.png",
+      "bytes": 234392,
+      "sha256": "49cad8da17a22014627394dad21b9dcf7e3a21e6a79b486244db56591ebfc915"
     },
     {
       "path": "sprites/anim/sheep/back_walk_0.png",
@@ -868,6 +1118,66 @@
   ],
   "manifestAssets": [
     {
+      "id": "equip_captain_hat",
+      "path": "/assets/icons/equip_captain_hat.png",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "id": "equip_clover_charm",
+      "path": "/assets/icons/equip_clover_charm.png",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "id": "equip_copper_can",
+      "path": "/assets/icons/equip_copper_can.png",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "id": "equip_golden_shears",
+      "path": "/assets/icons/equip_golden_shears.png",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "id": "equip_iron_sword",
+      "path": "/assets/icons/equip_iron_sword.png",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "id": "equip_oak_crook",
+      "path": "/assets/icons/equip_oak_crook.png",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "id": "equip_oak_shield",
+      "path": "/assets/icons/equip_oak_shield.png",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "id": "equip_pirate_cutlass",
+      "path": "/assets/icons/equip_pirate_cutlass.png",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "id": "equip_spirit_can",
+      "path": "/assets/icons/equip_spirit_can.png",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "id": "equip_straw_hat",
+      "path": "/assets/icons/equip_straw_hat.png",
+      "width": 128,
+      "height": 128
+    },
+    {
       "id": "icon_alpaca_wool",
       "path": "/assets/icons/icon_alpaca_wool.png",
       "width": 128,
@@ -928,6 +1238,12 @@
       "height": 128
     },
     {
+      "id": "icon_fence_gate",
+      "path": "/assets/icons/icon_fence_gate.png",
+      "width": 128,
+      "height": 128
+    },
+    {
       "id": "icon_fertilizer",
       "path": "/assets/icons/icon_fertilizer.png",
       "width": 128,
@@ -936,6 +1252,12 @@
     {
       "id": "icon_fire_damage",
       "path": "/assets/icons/icon_fire_damage.png",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "id": "icon_harbor_chat",
+      "path": "/assets/icons/icon_harbor_chat.png",
       "width": 128,
       "height": 128
     },
@@ -1048,10 +1370,46 @@
       "height": 128
     },
     {
+      "id": "alpaca_atlas_16dir",
+      "path": "/assets/sprites/anim/alpaca/atlas_16dir.png",
+      "width": 768,
+      "height": 768
+    },
+    {
+      "id": "alpaca_atlas_states",
+      "path": "/assets/sprites/anim/alpaca/atlas_states.png",
+      "width": 1024,
+      "height": 256
+    },
+    {
+      "id": "chicken_atlas_16dir",
+      "path": "/assets/sprites/anim/chicken/atlas_16dir.png",
+      "width": 768,
+      "height": 768
+    },
+    {
+      "id": "chicken_atlas_states",
+      "path": "/assets/sprites/anim/chicken/atlas_states.png",
+      "width": 1024,
+      "height": 256
+    },
+    {
+      "id": "cow_atlas_16dir",
+      "path": "/assets/sprites/anim/cow/atlas_16dir.png",
+      "width": 768,
+      "height": 768
+    },
+    {
       "id": "cow_atlas_4x3",
       "path": "/assets/sprites/anim/cow/atlas_4x3.png",
       "width": 1024,
       "height": 768
+    },
+    {
+      "id": "cow_atlas_states",
+      "path": "/assets/sprites/anim/cow/atlas_states.png",
+      "width": 1024,
+      "height": 256
     },
     {
       "id": "cow_back_walk_0",
@@ -1126,10 +1484,46 @@
       "height": 256
     },
     {
+      "id": "deer_atlas_16dir",
+      "path": "/assets/sprites/anim/deer/atlas_16dir.png",
+      "width": 768,
+      "height": 768
+    },
+    {
+      "id": "deer_atlas_states",
+      "path": "/assets/sprites/anim/deer/atlas_states.png",
+      "width": 1024,
+      "height": 256
+    },
+    {
+      "id": "gardener_atlas_16dir",
+      "path": "/assets/sprites/anim/gardener/atlas_16dir.png",
+      "width": 768,
+      "height": 768
+    },
+    {
+      "id": "gardener_atlas_states",
+      "path": "/assets/sprites/anim/gardener/atlas_states.png",
+      "width": 1024,
+      "height": 256
+    },
+    {
+      "id": "guard_atlas_16dir",
+      "path": "/assets/sprites/anim/guard/atlas_16dir.png",
+      "width": 768,
+      "height": 768
+    },
+    {
       "id": "guard_atlas_4x3",
       "path": "/assets/sprites/anim/guard/atlas_4x3.png",
       "width": 1024,
       "height": 768
+    },
+    {
+      "id": "guard_atlas_states",
+      "path": "/assets/sprites/anim/guard/atlas_states.png",
+      "width": 1024,
+      "height": 256
     },
     {
       "id": "guard_back_walk_0",
@@ -1204,10 +1598,58 @@
       "height": 256
     },
     {
+      "id": "pig_atlas_16dir",
+      "path": "/assets/sprites/anim/pig/atlas_16dir.png",
+      "width": 768,
+      "height": 768
+    },
+    {
+      "id": "pig_atlas_states",
+      "path": "/assets/sprites/anim/pig/atlas_states.png",
+      "width": 1024,
+      "height": 256
+    },
+    {
+      "id": "pirate_atlas_16dir",
+      "path": "/assets/sprites/anim/pirate/atlas_16dir.png",
+      "width": 768,
+      "height": 768
+    },
+    {
+      "id": "pirate_atlas_states",
+      "path": "/assets/sprites/anim/pirate/atlas_states.png",
+      "width": 1024,
+      "height": 256
+    },
+    {
+      "id": "pirate_boss_atlas_16dir",
+      "path": "/assets/sprites/anim/pirate_boss/atlas_16dir.png",
+      "width": 768,
+      "height": 768
+    },
+    {
+      "id": "pirate_boss_atlas_states",
+      "path": "/assets/sprites/anim/pirate_boss/atlas_states.png",
+      "width": 1024,
+      "height": 256
+    },
+    {
+      "id": "rancher_atlas_16dir",
+      "path": "/assets/sprites/anim/rancher/atlas_16dir.png",
+      "width": 768,
+      "height": 768
+    },
+    {
       "id": "rancher_atlas_4x3",
       "path": "/assets/sprites/anim/rancher/atlas_4x3.png",
       "width": 1024,
       "height": 768
+    },
+    {
+      "id": "rancher_atlas_states",
+      "path": "/assets/sprites/anim/rancher/atlas_states.png",
+      "width": 1024,
+      "height": 256
     },
     {
       "id": "rancher_back_walk_0",
@@ -1282,10 +1724,22 @@
       "height": 256
     },
     {
+      "id": "sheep_atlas_16dir",
+      "path": "/assets/sprites/anim/sheep/atlas_16dir.png",
+      "width": 768,
+      "height": 768
+    },
+    {
       "id": "sheep_atlas_4x3",
       "path": "/assets/sprites/anim/sheep/atlas_4x3.png",
       "width": 1024,
       "height": 768
+    },
+    {
+      "id": "sheep_atlas_states",
+      "path": "/assets/sprites/anim/sheep/atlas_states.png",
+      "width": 1024,
+      "height": 256
     },
     {
       "id": "sheep_back_walk_0",

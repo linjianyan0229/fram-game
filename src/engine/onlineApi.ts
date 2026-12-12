@@ -1,4 +1,4 @@
-import type { AuthResponse, LeaderboardResponse, MarketEvent, MarketListing, SaveResponse } from '../../shared/protocol';
+import type { AuthResponse, AvatarId, ChatChannel, ChatMessage, ConversationsResponse, FriendRequestItem, FriendsResponse, FriendSummary, LeaderboardResponse, ListingCard, MarketListing, OnlineRealtimeEvent, PlayerProfile, SaveResponse } from '../../shared/protocol';
 import { useGameStore } from '../store/useGameStore';
 import type { GameState, MarketIdentity } from '../types/game';
 
@@ -12,8 +12,10 @@ const serialize = <T,>(work: () => Promise<T>): Promise<T> => {
   return task;
 };
 
-export interface OnlineMail { id: string; kind: string; title: string; coins: number; items: Array<{ itemId: string; quantity: number }>; claimed: boolean; createdAt: number }
+export interface OnlineMail { id: string; kind: string; title: string; coins: number; items: Array<{ itemId: string; quantity: number; itemPayload?: Record<string, unknown> | null }>; claimed: boolean; createdAt: number }
 export interface OnlineLeaderboard { coins: LeaderboardResponse; totalCoins: LeaderboardResponse; level: LeaderboardResponse; currentSurvival: LeaderboardResponse; bestSurvival: LeaderboardResponse }
+export interface ChatHistory { messages: ChatMessage[]; hasMore: boolean }
+let unreadRefresh: ReturnType<typeof setTimeout> | undefined;
 
 export function readOnlineIdentity(): MarketIdentity | null {
   try {
@@ -113,7 +115,7 @@ export async function rebuildOnlineIsland(identity: MarketIdentity) {
   });
 }
 
-export function subscribeOnlineEvents(identity: MarketIdentity, onEvent: (event: MarketEvent) => void, onStatus: (connected: boolean) => void = () => {}): () => void {
+export function subscribeOnlineEvents(identity: MarketIdentity, onEvent: (event: OnlineRealtimeEvent) => void, onStatus: (connected: boolean) => void = () => {}): () => void {
   let stopped = false;
   let socket: WebSocket | undefined;
   let retry: ReturnType<typeof setTimeout> | undefined;
@@ -132,20 +134,22 @@ export function subscribeOnlineEvents(identity: MarketIdentity, onEvent: (event:
       url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
       url.searchParams.set('ticket', payload.ticket);
       socket = new WebSocket(url);
-      socket.addEventListener('open', () => { attempts = 0; onStatus(true); });
-      socket.addEventListener('close', schedule);
+      socket.addEventListener('open', () => { if (stopped) return; attempts = 0; onStatus(true); void refreshOnlineUnread(identity); });
+      socket.addEventListener('close', () => { onStatus(false); schedule(); });
       socket.addEventListener('error', () => socket?.close());
       socket.addEventListener('message', (message) => {
         try {
-          const event = JSON.parse(String(message.data)) as MarketEvent;
+          const event = JSON.parse(String(message.data)) as OnlineRealtimeEvent;
           if (event.type === 'mail_arrived' && event.playerId !== identity.id) return;
           onEvent(event);
+          clearTimeout(unreadRefresh);
+          unreadRefresh = setTimeout(() => void refreshOnlineUnread(identity), 180);
         } catch { /* Ignore malformed event frames. */ }
       });
     } catch { schedule(); }
   };
   void connect();
-  return () => { stopped = true; clearTimeout(retry); socket?.close(); };
+  return () => { stopped = true; clearTimeout(retry); clearTimeout(unreadRefresh); socket?.close(); };
 }
 
 export async function getOnlineLeaderboard(identity: MarketIdentity, board: 'coins' | 'level' | 'survival', tab?: 'current' | 'total' | 'best') {
@@ -177,3 +181,35 @@ export async function buyMarketListing(identity: MarketIdentity, id: string) { r
 export async function cancelMarketListing(identity: MarketIdentity, id: string) { return transact<{ listing: MarketListing }>(identity, '/api/market/listings/' + encodeURIComponent(id), { method: 'DELETE' }); }
 export async function getOnlineMail(identity: MarketIdentity) { return request<{ mail: OnlineMail[] }>('/api/mail', identity); }
 export async function claimOnlineMail(identity: MarketIdentity, id: string) { return transact<{ id: string; coins: number }>(identity, '/api/mail/' + encodeURIComponent(id) + '/claim', { method: 'POST', body: '{}' }); }
+
+export const getOnlineProfile = (identity: MarketIdentity) => request<{ player: PlayerProfile }>('/api/account/profile', identity);
+export const updateOnlineAvatar = (identity: MarketIdentity, avatarId: AvatarId) => request<{ player: PlayerProfile }>('/api/account/profile', identity, { method: 'PATCH', body: JSON.stringify({ avatarId }) });
+export const searchOnlinePlayers = (identity: MarketIdentity, query: string) => request<{ players: FriendSummary[] }>('/api/players/search?q=' + encodeURIComponent(query), identity);
+export const getOnlineFriends = (identity: MarketIdentity) => request<FriendsResponse>('/api/friends', identity);
+export const sendFriendRequest = (identity: MarketIdentity, targetPlayerId: string, message = '') => request<{ status: 'pending' | 'accepted'; request?: FriendRequestItem; friend?: FriendSummary }>('/api/friends/requests', identity, { method: 'POST', body: JSON.stringify({ targetPlayerId, message }) });
+export const respondFriendRequest = (identity: MarketIdentity, id: string, action: 'accept' | 'reject') => request<{ status: 'accepted' | 'rejected'; friend?: FriendSummary }>('/api/friends/requests/' + encodeURIComponent(id) + '/respond', identity, { method: 'POST', body: JSON.stringify({ action }) });
+export const removeOnlineFriend = (identity: MarketIdentity, playerId: string) => request<{ removed: true }>('/api/friends/' + encodeURIComponent(playerId), identity, { method: 'DELETE' });
+export const blockOnlinePlayer = (identity: MarketIdentity, targetPlayerId: string) => request<{ blocked: true }>('/api/friends/block', identity, { method: 'POST', body: JSON.stringify({ targetPlayerId }) });
+export const unblockOnlinePlayer = (identity: MarketIdentity, playerId: string) => request<{ blocked: false }>('/api/friends/block/' + encodeURIComponent(playerId), identity, { method: 'DELETE' });
+export const getChatConversations = (identity: MarketIdentity) => request<ConversationsResponse>('/api/chat/conversations', identity);
+export function getChatMessages(identity: MarketIdentity, channel: ChatChannel, options: { peerId?: string; beforeId?: number; limit?: number } = {}) {
+  const query = new URLSearchParams({ channel });
+  for (const [key, value] of Object.entries(options)) if (value !== undefined) query.set(key, String(value));
+  return request<ChatHistory>('/api/chat/messages?' + query, identity);
+}
+export const sendChatMessage = (identity: MarketIdentity, message: { channel: ChatChannel; recipientId?: string; content: string; payload?: ListingCard }) => request<{ message: ChatMessage }>('/api/chat/messages', identity, { method: 'POST', body: JSON.stringify(message) });
+export const markChatRead = (identity: MarketIdentity, conversationKey: string, lastReadMessageId: number) => request<{ ok: true }>('/api/chat/read', identity, { method: 'POST', body: JSON.stringify({ conversationKey, lastReadMessageId }) });
+
+/** Identity checks before AND after await prevent delayed online replies leaking into offline mode. */
+export async function refreshOnlineUnread(identity: MarketIdentity): Promise<void> {
+  const current = () => { const state = useGameStore.getState(); return state.playMode === 'online' && state.marketIdentity?.id === identity.id; };
+  if (!current()) return;
+  const [mail, friends, chats] = await Promise.allSettled([getOnlineMail(identity), getOnlineFriends(identity), getChatConversations(identity)]);
+  if (!current()) return;
+  useGameStore.setState(state => ({ onlineUnread: {
+    mail: mail.status === 'fulfilled' ? mail.value.mail.filter(entry => !entry.claimed).length : state.onlineUnread.mail,
+    friendRequests: friends.status === 'fulfilled' ? friends.value.incomingRequests.length : state.onlineUnread.friendRequests,
+    dm: chats.status === 'fulfilled' ? chats.value.unread.dmTotal : state.onlineUnread.dm,
+    friendsChat: chats.status === 'fulfilled' ? chats.value.unread.friends : state.onlineUnread.friendsChat,
+  } }));
+}

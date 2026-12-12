@@ -11,6 +11,8 @@ import { Phase2Panel } from './components/ui/Phase2Panel';
 import { ToastFeed } from './components/ui/ToastFeed';
 import { TopHud } from './components/ui/TopHud';
 import { TutorialBar } from './components/ui/TutorialBar';
+import { OnlineWorldModal } from './components/ui/OnlineWorldModal';
+import { MiniChatDock } from './components/ui/MiniChatDock';
 import { useGameStore } from './store/useGameStore';
 import { playSound, setAudioEnabled, unlockAudio } from './engine/audio';
 import { emitSceneVfx } from './scene/sceneUtils';
@@ -117,7 +119,11 @@ export default function App() {
       window.dispatchEvent(new CustomEvent('online-market-event', { detail: event }));
       if (event.type === 'mail_arrived') useGameStore.getState().addToast('🔔 市场商品已售出，打开联机邮箱领取货款。', 'success');
     }, (connected) => {
-      if (!connected && !disconnected) useGameStore.getState().addToast('联机重连中，当前进度已缓存在本机。', 'warning');
+      const current = useGameStore.getState();
+      useGameStore.setState((state) => state.marketIdentity?.id === onlineIdentity.id ? { onlineConnected: connected } : state);
+      if (!connected && !disconnected && current.playMode === 'online' && current.marketIdentity?.id === onlineIdentity.id) {
+        current.addToast('联机重连中，当前进度已缓存在本机。', 'warning');
+      }
       if (connected && disconnected) { useGameStore.getState().addToast('联机连接已恢复，正在同步进度。', 'success'); void syncOnlineSave(onlineIdentity).catch(() => undefined); }
       disconnected = !connected;
     });
@@ -151,6 +157,8 @@ export default function App() {
         <Phase2Panel />
         <IslandMapModal />
         <LevelUpModal />
+        <OnlineWorldModal />
+        <MiniChatDock />
       </div>
     </main>
   );

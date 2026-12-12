@@ -2,7 +2,9 @@ import type { IslandState } from '../types/game';
 
 export function getEnclosedCells(island: Pick<IslandState, 'gridSize' | 'structures'>): string[] {
   const { gridSize, structures } = island;
-  const fences = new Set(Object.entries(structures).filter(([, value]) => value.type === 'fence').map(([key]) => key));
+  const fences = new Set(Object.entries(structures)
+    .filter(([, value]) => value.type === 'fence' || value.type === 'fence_gate')
+    .map(([key]) => key));
   const outside = new Set<string>();
   const queue: Array<[number, number]> = [];
   const add = (x: number, z: number) => {

@@ -17,10 +17,12 @@ export type WorkerRarity = 'common' | 'rare' | 'master';
 export type WorkerActivity = 'idle' | 'moving' | 'working' | 'fighting' | 'resting';
 export type EquipSlot = 'weapon' | 'hat' | 'accessory';
 export type EquipRarity = 'common' | 'uncommon' | 'rare' | 'epic';
-export type BuildableType = 'fence' | 'hay_trough' | 'barn_shed' | 'tree_oak' | 'tree_palm' | 'bush_flower' | 'rock_mossy' | 'smithy' | 'watchtower' | 'ruin_damaged' | 'tree_stump_damaged';
+export type BuildableType = 'fence' | 'fence_gate' | 'hay_trough' | 'barn_shed' | 'tree_oak' | 'tree_palm' | 'bush_flower' | 'rock_mossy' | 'smithy' | 'watchtower' | 'ruin_damaged' | 'tree_stump_damaged';
 export type MarketTarget = ProduceType | 'adult_chicken' | 'adult_sheep' | 'adult_cow' | 'adult_pig' | 'adult_alpaca' | 'adult_deer';
-export type ModalName = 'merchant' | 'map' | 'level' | 'reset' | 'phase2' | null;
-export type Phase2Panel = 'inventory' | 'animals' | 'orchard' | 'workers' | 'island' | 'pirates' | 'online' | 'settings' | null;
+export type ModalName = 'merchant' | 'map' | 'level' | 'reset' | 'phase2' | 'online' | null;
+export type Phase2Panel = 'inventory' | 'animals' | 'orchard' | 'workers' | 'island' | 'pirates' | 'settings' | null;
+
+export type OnlineTab = 'overview' | 'market' | 'boards' | 'social' | 'chat' | 'mail' | 'account';
 
 export interface StructureState { type: BuildableType; placedAt: number; originalType?: BuildableType; durability?: number }
 export interface OrchardPlotState {
@@ -95,6 +97,8 @@ export interface GameState {
   offlinePirateMode: PirateDifficultyMode; survival: IslandSurvivalState;
   renderMode: RenderMode; qualityTier: QualityTier; playMode: PlayMode; phase2Panel: Phase2Panel; herdAnimalId: string | null;
   onlineBusy?: boolean;
+  onlineTab: OnlineTab; onlineChatPeerId: string | null; onlineConnected: boolean;
+  onlineUnread: { mail: number; friendRequests: number; dm: number; friendsChat: number };
   mockSurvivalOffsetDays: number; marketIdentity: MarketIdentity | null;
   serverPirateMode: PirateDifficultyMode; serverClockOffsetMs: number;
 }
@@ -110,6 +114,7 @@ export interface GameActions {
   selectStructure: (selection: GameState['selectedStructure']) => void; setSoundEnabled: (enabled: boolean) => void;
   tick: (dt: number) => void; addToast: (message: string, tone?: 'success' | 'info' | 'warning') => void;
   dismissToast: (id: number) => void; resetGame: () => void;
+  openOnlineModal: (tab?: OnlineTab, peerId?: string | null) => void;
   openPhase2Panel: (panel: Phase2Panel) => void; setRenderMode: (mode: RenderMode) => void;
   setQualityTier: (tier: QualityTier) => void;
   setOfflinePirateMode: (mode: PirateDifficultyMode) => void; setPlayMode: (mode: PlayMode) => void;

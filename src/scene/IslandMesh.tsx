@@ -140,7 +140,9 @@ function IslandContents({ island, active }: IslandMeshProps) {
       {active && hoveredCell && (mode === 'build' || mode === 'livestock' || mode === 'demolish' || mode === 'orchard' || mode === 'herd') && (() => {
         const [x, , z] = gridToLocal(hoveredCell[0] + 0.5, hoveredCell[1] + 0.5, island.gridSize, island.id);
         const blocked = !!island.structures[hoveredCell[0] + ',' + hoveredCell[1]] || !!island.orchardPlots[hoveredCell[0] + ',' + hoveredCell[1]];
-        const invalidBuild = mode === 'build' && selectedBuildItem && (coins < BUILD_CONFIG[selectedBuildItem].price || level < BUILD_CONFIG[selectedBuildItem].level || blocked || useGameStore.getState().animals.filter(a => a.islandId === island.id).some((animal) => Math.floor(animal.x) === hoveredCell[0] && Math.floor(animal.z) === hoveredCell[1]));
+        const replacingFence = selectedBuildItem === 'fence_gate' && island.structures[hoveredCell[0] + ',' + hoveredCell[1]]?.type === 'fence';
+        const price = replacingFence ? BUILD_CONFIG.fence_gate.price - BUILD_CONFIG.fence.refund : selectedBuildItem ? BUILD_CONFIG[selectedBuildItem].price : 0;
+        const invalidBuild = mode === 'build' && selectedBuildItem && (coins < price || level < BUILD_CONFIG[selectedBuildItem].level || (blocked && !replacingFence) || useGameStore.getState().animals.filter(a => a.islandId === island.id).some((animal) => Math.floor(animal.x) === hoveredCell[0] && Math.floor(animal.z) === hoveredCell[1]));
         return <mesh position={[x, 0.724, z]} rotation={[-Math.PI / 2, 0, 0]} raycast={NO_RAYCAST}>
           <planeGeometry args={[0.96, 0.96]} /><meshBasicMaterial color={mode === 'demolish' ? '#e05a47' : invalidBuild ? '#e05a47' : '#8cf079'} transparent opacity={0.42} side={DoubleSide} depthWrite={false} />
         </mesh>;
@@ -155,7 +157,7 @@ function IslandContents({ island, active }: IslandMeshProps) {
         </mesh>
       </group>
       <EnclosureOverlay island={island} />
-      {Object.entries(island.structures).filter(([, item]) => item.type !== 'fence').map(([key, item]) =>
+      {Object.entries(island.structures).filter(([, item]) => item.type !== 'fence' && item.type !== 'fence_gate').map(([key, item]) =>
         <PlacedStructure key={key} islandId={island.id} gridSize={island.gridSize} cellKey={key} item={item} />)}
       {active && hoveredCell && mode === 'build' && selectedBuildItem && <group position={gridToLocal(hoveredCell[0] + 0.5, hoveredCell[1] + 0.5, island.gridSize, island.id)}>
         <PixelSprite path={selectedBuildItem === 'fence' ? ASSETS.props.fence : BUILD_CONFIG[selectedBuildItem].icon} size={selectedBuildItem === 'barn_shed' || selectedBuildItem.startsWith('tree') ? 2.2 : SPRITE_META.fence.scale} padding={8} opacity={0.45} tint="#a8ed9d" />
@@ -203,7 +205,7 @@ const PlacedStructure = memo(function PlacedStructure({ islandId, gridSize, cell
     else if (store.islands[islandId].damagedCells[cellKey]) store.repairStructure(cellKey, islandId);
     else store.selectStructure({ islandId, key: cellKey });
   }, [islandId, cellKey, gx, gz]);
-  return <PropBillboard type={item.type as Exclude<typeof item.type, 'fence'>} position={gridToLocal(gx + .5, gz + .5, gridSize, islandId)} placedAt={item.placedAt} onClick={click} />;
+  return <PropBillboard type={item.type as Exclude<typeof item.type, 'fence' | 'fence_gate'>} position={gridToLocal(gx + .5, gz + .5, gridSize, islandId)} placedAt={item.placedAt} onClick={click} />;
 });
 
 const IslandActors = memo(function IslandActors({ island, active }: IslandMeshProps) {

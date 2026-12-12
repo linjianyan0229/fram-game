@@ -452,7 +452,11 @@ function chooseTask(state: GameState, worker: WorkerState, at: number): WorkerTa
     }
   }
   tasks.sort((left, right) => left.priority - right.priority || Math.hypot(left.x - worker.x, left.z - worker.z) - Math.hypot(right.x - worker.x, right.z - worker.z));
-  return tasks[0] ?? null;
+  // Legacy saves can leave staff beyond a former island edge. Check their tasks
+  // from the arrival edge while moveWorker brings them back onto the island.
+  const from = [clamp(worker.x, .25, island.gridSize - .25), clamp(worker.z, .25, island.gridSize - .25)] as const;
+  return tasks.find(task => Math.hypot(task.x - worker.x, task.z - worker.z) <= 0.25
+    || groundRoute(island, from, [task.x, task.z], { passGates: true }).length > 0) ?? null;
 }
 
 function awardWorkerExp(worker: WorkerState, amount: number) {
@@ -614,7 +618,7 @@ function moveWorker(worker: WorkerState, targetX: number, targetZ: number, secon
     worker.z += (targetZ - worker.z) / directDistance * travel;
     return { arrived: travel >= directDistance - .0001, used };
   }
-  const route = groundRoute(island, [worker.x, worker.z], [targetX, targetZ]);
+  const route = groundRoute(island, [worker.x, worker.z], [targetX, targetZ], { passGates: true });
   if (!route.length) return { arrived: false, used: seconds };
   let remaining = seconds;
   for (const [x, z] of route) {

@@ -67,28 +67,27 @@ if (process.argv.includes('--verify-persistence')) {
       page.on('pageerror', error => errors.push(error.message));
       page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
       await page.goto(baseUrl, { waitUntil: 'networkidle' });
-      await page.getByRole('button', { name: '经营中心', exact: true }).click();
-      await page.getByRole('tab', { name: '联机', exact: true }).click();
-      await page.getByRole('tab', { name: '账号', exact: true }).click();
+      await page.getByRole('button', { name: '联机', exact: true }).click();
       await page.getByLabel('账号', { exact: true }).fill(account.username);
       await page.getByLabel('密码', { exact: true }).fill(account.password);
-      await page.getByRole('button', { name: '登录并载入云档', exact: true }).click();
-      await page.locator('.p2-online-status').filter({ hasText: account.nickname + ' · 云档已连接' }).waitFor();
+      await page.locator('.p4-auth-card').getByRole('button', { name: '登录并载入云档', exact: true }).click();
+      await page.locator('.p4-account-name').filter({ hasText: account.nickname }).waitFor();
+      await page.locator('.p4-account-strip .p4-connection.is-online').filter({ hasText: 'WebSocket 已连接' }).waitFor();
     }
     const [sellerPage, buyerPage] = pages;
-    await buyerPage.getByRole('tab', { name: '交易市场', exact: true }).click();
-    const listing = buyerPage.locator('.p2-market-row').filter({ hasText: seller.nickname });
+    await buyerPage.getByRole('tab', { name: '海港交易所', exact: true }).click();
+    const listing = buyerPage.locator('.p4-listing-card').filter({ hasText: seller.nickname });
     await listing.getByRole('button', { name: '购买', exact: true }).click();
     await buyerPage.waitForFunction(() => document.querySelector('#hud-coin-target')?.getAttribute('aria-label')?.includes('450'));
-    await sellerPage.getByRole('tab', { name: /^邮箱/ }).click();
+    await sellerPage.getByRole('tab', { name: /^港湾邮箱/ }).click();
     // Mail titles use canonical item ids, while attachment names are localized.
-    const unclaimed = sellerPage.locator('.p2-mail-row').filter({ has: sellerPage.getByRole('button', { name: '领取', exact: true }) });
-    await unclaimed.getByRole('button', { name: '领取', exact: true }).click();
+    const unclaimed = sellerPage.locator('.p4-mail-card').filter({ has: sellerPage.getByRole('button', { name: '领取附件', exact: true }) });
+    await unclaimed.getByRole('button', { name: '领取附件', exact: true }).click();
     await sellerPage.waitForFunction(() => document.querySelector('#hud-coin-target')?.getAttribute('aria-label')?.includes('548'));
-    await sellerPage.getByRole('tab', { name: '排行榜', exact: true }).click();
-    for (const label of ['金币榜', '总收益榜', '等级榜', '当前存活', '历史最长']) {
+    await sellerPage.getByRole('tab', { name: '海域榜单', exact: true }).click();
+    for (const label of ['现持金币', '累计收益', '岛主等级', '当前存活', '历史最长']) {
       await sellerPage.getByRole('tab', { name: label, exact: true }).click();
-      await sellerPage.locator('.p2-online-row').first().waitFor();
+      await sellerPage.locator('.p4-podium-card,.p4-board-row').first().waitFor();
     }
     await sellerPage.keyboard.press('Escape');
     const saved = sellerPage.waitForResponse(response => new URL(response.url()).pathname === '/api/save/sync' && response.request().method() === 'PUT' && response.ok());

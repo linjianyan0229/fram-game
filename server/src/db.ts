@@ -72,6 +72,7 @@ async function migrationsDirectory(): Promise<string> {
 
 export async function ensureSchema(pool: Pool): Promise<void> {
   const directory = await migrationsDirectory();
+  // Apply every numbered migration in order, including 002_social_and_chat.sql; callers need no per-file registration.
   const files = (await readdir(directory)).filter((name) => /^\d+.*\.sql$/.test(name)).sort();
   await transaction(pool, async (client) => {
     // Transaction-scoped lock also releases on failed startup; concurrent instances serialize here.

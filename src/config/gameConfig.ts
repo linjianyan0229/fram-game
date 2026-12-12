@@ -16,6 +16,7 @@ export const SPECIES_CONFIG: Record<Species, {
 
 export const BUILD_CONFIG: Record<BuildableType, { name: string; price: number; refund: number; xp: number; level: number; icon: string; footprint: number }> = {
   fence: { name: '木栅栏', price: 10, refund: 5, xp: 2, level: 1, icon: '/assets/icons/icon_fence.png', footprint: 1 },
+  fence_gate: { name: '木栅栏门', price: 25, refund: 12, xp: 4, level: 1, icon: '/assets/icons/icon_fence_gate.png', footprint: 1 },
   hay_trough: { name: '干草饲料槽', price: 120, refund: 60, xp: 15, level: 2, icon: '/assets/icons/icon_hay.png', footprint: 1 },
   barn_shed: { name: '海岛木谷仓', price: 600, refund: 300, xp: 45, level: 3, icon: '/assets/sprites/props/barn_shed.png', footprint: 1 },
   tree_oak: { name: '草原橡树', price: 40, refund: 20, xp: 5, level: 2, icon: '/assets/sprites/props/tree_oak.png', footprint: 1 },

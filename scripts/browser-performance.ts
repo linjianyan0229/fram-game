@@ -5,7 +5,9 @@ import { createServer } from 'vite';
 
 const root = 'artifacts/performance';
 await mkdir(root, { recursive: true });
-const vite = await createServer({ server: { host: '127.0.0.1', port: 5194, strictPort: true }, clearScreen: false });
+const vite = await createServer({
+  server: { host: '127.0.0.1', port: 5194, strictPort: true }, clearScreen: false,
+});
 await vite.listen();
 const browser = await chromium.launch({ channel: 'chrome', headless: true });
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1.5 });
@@ -36,12 +38,73 @@ try {
     for (let i = 0; i < 8; i++) assertInPage(store.getState().buyAnimal(i % 2 ? 'cow' : 'sheep'));
     assertInPage(store.getState().recruitWorker('rancher')); store.getState().setActiveIsland('island_flower'); assertInPage(store.getState().recruitWorker('guard')); store.getState().setActiveIsland('island_meadow');
     store.setState({ animals: store.getState().animals.map((a: any, i: number) => ({ ...a, isAdult: true, ageSeconds: 1000, islandId: i < 4 ? 'island_meadow' : 'island_flower', readyProduceCount: 0 })) });
+    // Exercise every real animal/worker atlas, not only the sheep/cow baseline.
+    const at = Date.now();
+    const additionalAnimals = ['chicken', 'pig', 'alpaca', 'deer'].map((species, index) => ({
+      id: 'performance-' + species, species, islandId: 'island_meadow', x: 2.5 + (index % 2) * .45,
+      z: 2.5 + Math.floor(index / 2) * .45, facing: 1, ageSeconds: 1000, isAdult: true,
+      produceTimer: 0, readyProduceCount: 0, readyGoldenCount: 0, inEnclosure: false, nearTrough: false,
+      createdAt: at, hunger: 85, mood: 80, cleanliness: 100, bond: 0, scaredUntil: at + 60_000,
+    }));
+    store.setState({ animals: [...store.getState().animals, ...additionalAnimals], workers: [...store.getState().workers, {
+      id: 'performance-gardener', name: 'Perf Gardener', role: 'gardener', rarity: 'common', level: 1, exp: 0,
+      islandId: 'island_meadow', x: 2.8, z: 3.2, stamina: 100, maxStamina: 100,
+      state: 'working', actionEffect: 'water', actionEffectUntil: at + 60_000, equipment: {},
+    }] });
     function assertInPage(ok: boolean) { if (!ok) throw new Error('Fixture action failed'); }
     const { camera, controls } = (window as any).__renderer.getState();
     controls.target.set(-4, 0, -1); camera.position.set(10, 19, 24); controls.update();
   });
   await page.waitForTimeout(5000);
   await page.evaluate(() => (window as any).__store.setState({ activeModal: null, levelUpNotice: null }));
+  const fullEntityAtlases = await page.evaluate(() => {
+    const scene = (window as any).__renderer.getState().scene;
+    const ids = ['chicken', 'sheep', 'cow', 'pig', 'alpaca', 'deer', 'rancher', 'gardener', 'guard'];
+    return ids.map(id => {
+      const body = scene.getObjectByName('sprite-body-' + id);
+      return { id, present: Boolean(body), atlasType: body?.userData.atlasType, path: body?.userData.assetPath,
+        state: body?.userData.state, width: body?.material.map?.image?.width, height: body?.material.map?.image?.height };
+    });
+  });
+  report.fullEntityAtlases = fullEntityAtlases;
+  assert.ok(fullEntityAtlases.every((entry: any) => entry.present && entry.atlasType === '16dir'
+    && /\/assets\/sprites\/anim\/(chicken|sheep|cow|pig|alpaca|deer|rancher|gardener|guard)\/atlas_(16dir|states)\.png$/.test(entry.path)
+    && (/atlas_16dir\.png$/.test(entry.path) ? entry.width === 768 && entry.height === 768
+      : entry.width === 1024 && entry.height === 256)),
+    JSON.stringify(fullEntityAtlases));
+  report.fullEntityTextureCount = await page.evaluate(() => (window as any).__renderer.getState().gl.info.memory.textures);
+  assert.ok(report.fullEntityTextureCount <= 45, `Full entity fixture GPU textures ${report.fullEntityTextureCount}`);
+  report.manifestAtlasCoverage = await page.evaluate(async () => {
+    const manifest = (await import('/ASSET_MANIFEST.json')).default as any;
+    const requirements: Record<string, string[]> = {
+      chicken: ['eat', 'happy', 'scared', 'sleep'], sheep: ['eat', 'happy', 'scared', 'sleep'],
+      cow: ['eat', 'happy', 'scared', 'sleep'], pig: ['dig', 'happy', 'scared', 'sleep'],
+      alpaca: ['eat', 'happy', 'scared', 'sleep'], deer: ['eat', 'happy', 'scared', 'sleep'],
+      rancher: ['work', 'harvest', 'cheer', 'rest'], gardener: ['water', 'fertilize', 'harvest', 'rest'],
+      guard: ['fight', 'rally', 'patrol_safe', 'rest'], pirate: ['attack', 'loot', 'hit', 'defeat'],
+      pirate_boss: ['attack', 'loot', 'hit', 'defeat'],
+    };
+    return Object.entries(requirements).map(([id, states]) => {
+      const direction = manifest.assets.find((asset: any) => asset.path === `/assets/sprites/anim/${id}/atlas_16dir.png`);
+      const action = manifest.assets.find((asset: any) => asset.path === `/assets/sprites/anim/${id}/atlas_states.png`);
+      return { id, directionSize: direction ? [direction.width, direction.height] : null,
+        statesSize: action ? [action.width, action.height] : null, states: action?.states ?? [], required: states };
+    });
+  });
+  assert.ok(report.manifestAtlasCoverage.every((entry: any) => entry.directionSize?.[0] === 768 && entry.directionSize?.[1] === 768
+    && entry.statesSize?.[0] === 1024 && entry.statesSize?.[1] === 256 && entry.states.length === 4
+    && entry.required.every((state: string) => entry.states.includes(state))), JSON.stringify(report.manifestAtlasCoverage));
+  // IslandActors intentionally keeps real actors mounted on every unlocked
+  // island. Switching the active island therefore must reuse the same loaded
+  // atlas set instead of accumulating new GPU textures per visit.
+  report.islandSwitchTextures = [];
+  for (const islandId of ['island_flower', 'island_meadow', 'island_flower', 'island_meadow', 'island_flower', 'island_meadow']) {
+    await page.evaluate(id => (window as any).__store.setState({ activeIslandId: id }), islandId);
+    await page.waitForTimeout(250);
+    report.islandSwitchTextures.push(await page.evaluate(() => (window as any).__renderer.getState().gl.info.memory.textures));
+  }
+  assert.ok(report.islandSwitchTextures.every((count: number) => count <= 45), JSON.stringify(report.islandSwitchTextures));
+  report.islandSwitchTextureGrowth = Math.max(...report.islandSwitchTextures) - report.fullEntityTextureCount;
   assert.equal(await page.getByTestId('performance-panel').isVisible(), false);
   await page.keyboard.press('F3');
   assert.ok(await page.getByTestId('performance-panel').isVisible());
@@ -60,8 +123,68 @@ try {
     const scene = (window as any).__renderer.getState().scene;
     return ['sheep', 'cow', 'rancher', 'guard'].map(id => {
       const body = scene.getObjectByName('sprite-body-' + id);
-      return { id, uuid: body.material.map.uuid, version: body.material.version, source: body.material.map.source.uuid };
+      return { id, materialUuid: body.material.uuid, version: body.material.version,
+        mapUuid: body.material.map.uuid, source: body.material.map.source.uuid,
+        atlasType: body.userData.atlasType, assetPath: body.userData.assetPath };
     });
+  });
+  // Assert actual 16-direction atlas selection first, then force one listed
+  // visual-state pose and verify map/UV changes reuse the same mesh/material.
+  await page.waitForFunction(() => /atlas_16dir\.png$/.test((window as any).__renderer.getState().scene
+    .getObjectByName('sprite-body-sheep')?.userData.assetPath ?? ''), undefined, { timeout: 10_000 });
+  const atlas16 = await page.evaluate(() => {
+    const scene = (window as any).__renderer.getState().scene;
+    const body = scene.getObjectByName('sprite-body-sheep');
+    const uv = body.geometry.getAttribute('uv');
+    return { materialUuid: body.material.uuid, version: body.material.version, mapUuid: body.material.map.uuid,
+      path: body.userData.assetPath, atlasType: body.userData.atlasType, directions: body.userData.directions,
+      width: body.material.map.image.width, height: body.material.map.image.height,
+      uSpan: Math.abs(uv.getX(1) - uv.getX(0)), vSpan: Math.abs(uv.getY(2) - uv.getY(0)) };
+  });
+  report.atlas16 = atlas16;
+  assert.equal(atlas16.atlasType, '16dir');
+  assert.equal(atlas16.directions, 16);
+  assert.match(atlas16.path, /\/assets\/sprites\/anim\/sheep\/atlas_16dir\.png$/);
+  assert.deepEqual([atlas16.width, atlas16.height], [768, 768]);
+  assert.ok(Math.abs(atlas16.uSpan - 1 / 3) < 1e-6 && Math.abs(atlas16.vSpan - 1 / 3) < 1e-6);
+  const statePose = await page.evaluate(async () => {
+    const store = (window as any).__store;
+    const animal = store.getState().animals.find((a: any) => a.species === 'sheep');
+    if (!animal) throw new Error('Missing sheep state-atlas fixture');
+    store.setState({ animals: store.getState().animals.map((a: any) => a.id === animal.id ? { ...a, scaredUntil: Date.now() + 15_000 } : a) });
+    const manifest = (await import('/ASSET_MANIFEST.json')).default as any;
+    const states = manifest.assets.find((asset: any) => asset.path === '/assets/sprites/anim/sheep/atlas_states.png');
+    return { animalId: animal.id, states: states?.states ?? [] };
+  });
+  assert.ok(statePose.states.includes('scared'), 'sheep manifest must list scared state');
+  await page.waitForFunction(() => {
+    const body = (window as any).__renderer.getState().scene.getObjectByName('sprite-body-sheep');
+    return body?.userData.state === 'scared' && body.material.map?.image?.width === 1024;
+  }, undefined, { timeout: 10_000 });
+  const stateAtlasSnapshot = await page.evaluate(() => {
+    const body = (window as any).__renderer.getState().scene.getObjectByName('sprite-body-sheep');
+    const uv = body.geometry.getAttribute('uv');
+    return { materialUuid: body.material.uuid, version: body.material.version, mapUuid: body.material.map.uuid,
+      path: body.userData.assetPath, state: body.userData.state, frame: body.userData.uvFrame,
+      width: body.material.map.image.width, height: body.material.map.image.height,
+      uSpan: Math.abs(uv.getX(1) - uv.getX(0)), vSpan: Math.abs(uv.getY(2) - uv.getY(0)) };
+  });
+  report.stateAtlas = stateAtlasSnapshot;
+  assert.equal(stateAtlasSnapshot.state, 'scared');
+  assert.match(stateAtlasSnapshot.path, /\/assets\/sprites\/anim\/sheep\/atlas_states\.png$/);
+  assert.deepEqual([stateAtlasSnapshot.width, stateAtlasSnapshot.height], [1024, 256]);
+  assert.deepEqual([stateAtlasSnapshot.uSpan, stateAtlasSnapshot.vSpan], [.25, 1]);
+  assert.equal(stateAtlasSnapshot.frame, statePose.states.indexOf('scared'));
+  assert.equal(stateAtlasSnapshot.materialUuid, atlas16.materialUuid, 'state pose must reuse material instance');
+  assert.equal(stateAtlasSnapshot.version, atlas16.version, 'state pose must not reconstruct/update material');
+  assert.notEqual(stateAtlasSnapshot.mapUuid, atlas16.mapUuid, 'state atlas should select its listed state map');
+  await page.evaluate(() => {
+    const store = (window as any).__store;
+    store.setState({ animals: store.getState().animals.map((a: any) => a.species === 'sheep' ? { ...a, scaredUntil: 0 } : a) });
+  });
+  await page.waitForFunction(() => {
+    const body = (window as any).__renderer.getState().scene.getObjectByName('sprite-body-sheep');
+    return body?.userData.atlasType === '16dir' && /atlas_16dir\.png$/.test(body.userData.assetPath);
   });
   const samples: any[] = [];
   for (let i = 0; i < 16; i++) {
@@ -80,12 +203,93 @@ try {
     return before.map(entry => {
       const body = scene.getObjectByName('sprite-body-' + entry.id);
       const uv = body.geometry.getAttribute('uv');
-      return { id: entry.id, stableMap: body.material.map.uuid === entry.uuid, stableMaterial: body.material.version === entry.version,
+      return { id: entry.id, atlasType: body.userData.atlasType, path: body.userData.assetPath,
+        stableMap: body.material.map.uuid === entry.mapUuid, stableMaterial: body.material.uuid === entry.materialUuid && body.material.version === entry.version,
+        materialUuid: body.material.uuid,
         width: body.material.map.image.width, height: body.material.map.image.height,
         uSpan: Math.abs(uv.getX(1) - uv.getX(0)), vSpan: Math.abs(uv.getY(2) - uv.getY(0)) };
     });
   }, texturesBefore);
-  assert.ok(report.atlases.every((a: any) => a.stableMap && a.stableMaterial && a.width === 1024 && a.height === 768 && Math.abs(a.uSpan - .25) < 1e-6 && Math.abs(a.vSpan - 1 / 3) < 1e-6));
+  assert.ok(report.atlases.every((a: any) => {
+    if (!a.stableMaterial || !a.path) return false;
+    // Dynamic entities may be posing from their state atlas at sample time;
+    // map identity is allowed to switch, material identity/version is not.
+    if (/\/atlas_16dir\.png$/.test(a.path)) return a.width === 768 && a.height === 768
+      && Math.abs(a.uSpan - 1 / 3) < 1e-6 && Math.abs(a.vSpan - 1 / 3) < 1e-6;
+    if (/\/atlas_states\.png$/.test(a.path)) return a.width === 1024 && a.height === 256
+      && Math.abs(a.uSpan - .25) < 1e-6 && Math.abs(a.vSpan - 1) < 1e-6;
+    if (/\/atlas_4x3\.png$/.test(a.path)) return a.width === 1024 && a.height === 768
+      && Math.abs(a.uSpan - .25) < 1e-6 && Math.abs(a.vSpan - 1 / 3) < 1e-6;
+    return false;
+  }), JSON.stringify(report.atlases));
+  // Include raid-only atlas residency and real PirateEntity poses in the
+  // budget, not just the peace-time animal/worker fixture above.
+  const piratePoseFixture = await page.evaluate(() => {
+    const store = (window as any).__store;
+    const state = store.getState();
+    (window as any).__performanceOriginalTick = state.tick;
+    const at = Date.now();
+    const raider = { id: 'performance-raider', kind: 'raider', islandId: 'island_meadow', x: 4.5, z: 4.5,
+      hp: 90, maxHp: 90, attack: 10, targetType: 'structure', stolenValue: 5, stunUntil: 0 };
+    const boss = { id: 'performance-boss', kind: 'boss', islandId: 'island_meadow', x: 5.5, z: 4.5,
+      hp: 300, maxHp: 300, attack: 20, targetType: 'hearth', stolenValue: 0, stunUntil: at + 15_000 };
+    const guard = { id: 'performance-guard', name: 'Perf Guard', role: 'guard', rarity: 'common', level: 1, exp: 0,
+      islandId: 'island_meadow', x: 4.5, z: 4.8, stamina: 100, maxStamina: 100, hp: 100, maxHp: 100,
+      state: 'fighting', equipment: {} };
+    store.setState({ tick: () => {}, workers: [...state.workers, guard], pirateRaid: { ...state.pirateRaid,
+      phase: 'raiding', targetIslandId: 'island_meadow', warningEndsAt: at - 1, raidEndsAt: at + 60_000,
+      pirates: [raider, boss] } });
+    return { raider: raider.id, boss: boss.id, guard: guard.id };
+  });
+  await page.waitForFunction(() => {
+    const scene = (window as any).__renderer.getState().scene;
+    return scene.getObjectByName('sprite-body-pirate')?.userData.state === 'loot'
+      && scene.getObjectByName('sprite-body-pirate_boss')?.userData.state === 'hit';
+  }, undefined, { timeout: 10_000 });
+  report.pirateStates = await page.evaluate(() => {
+    const scene = (window as any).__renderer.getState().scene;
+    return ['pirate', 'pirate_boss'].map(id => {
+      const body = scene.getObjectByName('sprite-body-' + id);
+      return { id, state: body.userData.state, path: body.userData.assetPath, materialUuid: body.material.uuid,
+        width: body.material.map.image.width, height: body.material.map.image.height,
+        uvFrame: body.userData.uvFrame };
+    });
+  });
+  assert.ok(report.pirateStates.every((entry: any) => entry.state === (entry.id === 'pirate' ? 'loot' : 'hit')
+    && /\/atlas_states\.png$/.test(entry.path) && entry.width === 1024 && entry.height === 256));
+  const pirateManifest = await page.evaluate(async () => {
+    const manifest = (await import('/ASSET_MANIFEST.json')).default as any;
+    return ['pirate', 'pirate_boss'].map(id => ({ id,
+      states: manifest.assets.find((asset: any) => asset.path === `/assets/sprites/anim/${id}/atlas_states.png`)?.states ?? [] }));
+  });
+  report.pirateStateManifest = pirateManifest;
+  assert.ok(pirateManifest.every((entry: any) => ['attack', 'loot', 'hit', 'defeat'].every(state => entry.states.includes(state))));
+  await page.evaluate(() => {
+    const store = (window as any).__store;
+    store.setState({ pirateRaid: { ...store.getState().pirateRaid,
+      pirates: store.getState().pirateRaid.pirates.map((pirate: any) => pirate.id === 'performance-raider'
+        ? { ...pirate, targetType: 'guard', stolenValue: 0 } : pirate) } });
+  });
+  await page.waitForFunction(() => (window as any).__renderer.getState().scene
+    .getObjectByName('sprite-body-pirate')?.userData.state === 'attack', undefined, { timeout: 5000 });
+  await page.evaluate(() => {
+    const store = (window as any).__store;
+    const now = Date.now();
+    store.setState({ pirateRaid: { ...store.getState().pirateRaid,
+      pirates: store.getState().pirateRaid.pirates.map((pirate: any) => pirate.id === 'performance-boss'
+        ? { ...pirate, hp: 0, deadAt: now, stunUntil: 0 } : pirate) } });
+  });
+  await page.waitForFunction(() => (window as any).__renderer.getState().scene
+    .getObjectByName('sprite-body-pirate_boss')?.userData.state === 'defeat', undefined, { timeout: 5000 });
+  report.raidTextureCount = await page.evaluate(() => (window as any).__renderer.getState().gl.info.memory.textures);
+  report.summary.maxTextures = Math.max(report.summary.maxTextures, report.raidTextureCount);
+  assert.ok(report.raidTextureCount <= 45, `Raid GPU textures ${report.raidTextureCount}`);
+  await page.evaluate(() => {
+    const store = (window as any).__store;
+    store.setState({ tick: (window as any).__performanceOriginalTick,
+      workers: store.getState().workers.filter((worker: any) => worker.id !== 'performance-guard'),
+      pirateRaid: { ...store.getState().pirateRaid, phase: 'peace', targetIslandId: null, pirates: [] } });
+  });
   report.textureSharing = await page.evaluate(async () => {
     const { loadPixelTexture } = await import('/src/engine/textureLoader.ts');
     const first = loadPixelTexture('/assets/textures/tile_wood_plank.png', [2, 2]);

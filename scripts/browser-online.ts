@@ -46,9 +46,7 @@ async function register(page: Page, username: string, nickname: string) {
   await page.goto('http://127.0.0.1:5189/', { waitUntil: 'networkidle' });
   await attach(page);
   await page.evaluate(() => { const s=(window as any).__store; s.setState({ coins: 1234, tutorialDismissed: true }); });
-  await page.getByRole('button', { name: '经营中心' }).click();
-  await page.getByRole('tab', { name: '联机', exact: true }).click();
-  await page.getByRole('tab', { name: '账号', exact: true }).click();
+  await page.getByRole('button', { name: '联机', exact: true }).click();
   await page.getByRole('button', { name: '首次联机？创建账号' }).click();
   await page.getByLabel('岛主昵称', { exact: true }).fill(nickname);
   await page.getByLabel('账号', { exact: true }).fill(username);
@@ -58,7 +56,18 @@ async function register(page: Page, username: string, nickname: string) {
   assert.equal((await data(page)).coins, 500, 'offline coins must never enter the independent online save');
   await page.waitForTimeout(250);
 }
-async function market(page: Page) { await page.getByRole('tab', { name: '交易市场', exact: true }).click(); }
+async function market(page: Page) { await page.getByRole('tab', { name: '海港交易所', exact: true }).click(); }
+async function publish(page: Page, itemName: string, quantity: number, unitPrice: number) {
+  await page.locator('.p4-publish-button').click();
+  const drawer = page.locator('.p4-listing-drawer');
+  // Match the exact catalog name, not a substring that also selects golden wool.
+  await drawer.locator('.p4-choice-grid button').filter({ has: page.getByText(itemName, { exact: true }) }).click();
+  await drawer.getByLabel('数量', { exact: true }).fill(String(quantity));
+  await drawer.getByLabel('单价', { exact: true }).fill(String(unitPrice));
+  await drawer.getByRole('button', { name: '确认发布挂单', exact: true }).click();
+  await drawer.waitFor({ state: 'detached' });
+  await page.locator('.p4-listing-card').waitFor();
+}
 async function save(page: Page) { return page.evaluate(async () => { const s=(window as any).__store.getState(); return (window as any).__online.syncOnlineSave(s.marketIdentity); }); }
 
 try {
@@ -74,35 +83,28 @@ try {
   // Produce preparation uses the real purchase and simulation code; the game UI handles all market actions.
   await seller.evaluate(() => { const store=(window as any).__store; assertLocal(store.getState().buyAnimal('sheep')); const s=store.getState(); store.setState({ animals:s.animals.map((a:any)=>({...a,readyProduceCount:2})), pirateRaid:{...s.pirateRaid,nextEligibleAt:Date.now()+3600000} }); store.getState().harvestAll(); function assertLocal(ok:boolean){if(!ok)throw new Error('Cannot prepare seller sheep');} });
   await market(seller);
-  await seller.getByRole('combobox', { name: '选择挂单商品' }).selectOption('wool');
-  await seller.getByLabel('数量', { exact: true }).fill('2');
-  await seller.getByLabel('单价', { exact: true }).fill('25');
-  await seller.getByRole('button', { name: '发布', exact: true }).click();
-  await seller.locator('.p2-market-row').waitFor();
+  await publish(seller, '羊毛', 2, 25);
   assert.equal((await data(seller)).inventory.wool ?? 0, 0);
   await market(buyer);
-  await buyer.locator('.p2-market-row').waitFor();
+  await buyer.locator('.p4-listing-card').waitFor();
   await buyer.getByRole('textbox', { name: '搜索市场商品' }).fill('不存在');
-  assert.equal(await buyer.locator('.p2-market-row').count(), 0);
+  assert.equal(await buyer.locator('.p4-listing-card').count(), 0);
   await buyer.getByRole('textbox', { name: '搜索市场商品' }).fill('羊毛');
   await buyer.getByRole('combobox', { name: '市场排序' }).selectOption('price_desc');
-  await buyer.locator('.p2-market-row').getByRole('button', { name: '购买', exact: true }).click();
+  await buyer.locator('.p4-listing-card').getByRole('button', { name: '购买', exact: true }).click();
   await buyer.waitForFunction(() => (window as any).__store.getState().inventory.wool === 2);
   assert.equal((await data(buyer)).coins, 450);
   await seller.waitForFunction(() => (window as any).__marketEvents.some((e:any)=>e.type==='mail_arrived'));
-  await seller.getByRole('tab', { name: /^邮箱/ }).click();
-  await seller.locator('.p2-mail-row').getByRole('button', { name: '领取', exact: true }).click();
+  await seller.getByRole('tab', { name: /^港湾邮箱/ }).click();
+  await seller.locator('.p4-mail-card').getByRole('button', { name: '领取附件', exact: true }).click();
   await seller.waitForFunction(() => (window as any).__store.getState().coins === 468);
   assert.equal((await data(seller)).coins, 468); // 500 - 80 + (50 - floor(50*5%))
   report.trade = { gross: 50, tax: 2, net: 48, seller: await data(seller), buyer: await data(buyer) };
   report.websocketMailOnlyToSeller = await buyer.evaluate(() => !(window as any).__marketEvents.some((e:any)=>e.type==='mail_arrived'));
   assert.equal(report.websocketMailOnlyToSeller, true);
   // Listing cancellation must restore the exact stock.
-  await buyer.getByRole('combobox', { name: '选择挂单商品' }).selectOption('wool');
-  await buyer.getByLabel('数量', { exact: true }).fill('1');
-  await buyer.getByLabel('单价', { exact: true }).fill('25');
-  await buyer.getByRole('button', { name: '发布', exact: true }).click();
-  await buyer.locator('.p2-market-row').getByRole('button', { name: '撤单', exact: true }).click();
+  await publish(buyer, '羊毛', 1, 25);
+  await buyer.locator('.p4-listing-card').getByRole('button', { name: '撤单', exact: true }).click();
   await buyer.waitForFunction(() => (window as any).__store.getState().inventory.wool === 2);
   report.cancelRestoredStock = true;
   // Keep a real browser offline while making a purchase, then reload with sync blocked.
@@ -124,17 +126,17 @@ try {
   await buyer.waitForTimeout(300);
   interruptingNetwork = false;
   // Verify every board through the actual UI, including the expected cash ordering.
-  await seller.getByRole('tab',{name:'排行榜',exact:true}).click();
+  await seller.getByRole('tab',{name:'海域榜单',exact:true}).click();
   const boardUI: Record<string,string[]>={};
-  for(const label of ['金币榜','总收益榜','等级榜','当前存活','历史最长']){
+  for(const label of ['现持金币','累计收益','岛主等级','当前存活','历史最长']){
     await seller.getByRole('tab',{name:label,exact:true}).click();
     await seller.waitForTimeout(250);
-    boardUI[label]=await seller.locator('.p2-online-row').allTextContents();
+    boardUI[label]=await seller.locator('.p4-podium-card,.p4-board-row').allTextContents();
     assert.equal(boardUI[label].length,2);
   }
-  await seller.getByRole('tab',{name:'金币榜',exact:true}).click();
+  await seller.getByRole('tab',{name:'现持金币',exact:true}).click();
   await seller.waitForTimeout(250);
-  assert.match((await seller.locator('.p2-online-row').first().innerText()),/晨曦岛主/);
+  assert.match((await seller.locator('.p4-podium-card,.p4-board-row').first().innerText()),/晨曦岛主/);
   report.boardUI=boardUI;
   // Server time, rather than browser Date.now, controls pirate stage and rank.
   report.stages = [];
@@ -159,14 +161,18 @@ try {
   assert.equal((fresh.save.state ?? fresh.save).animals.length,0);
   report.rebuild={...rebuilt,persistedFreshWorld:true};
   // Signing out restores the original offline snapshot, not a copy of the cloud economy.
-  await seller.getByRole('tab', { name: '账号', exact:true }).click();
-  await seller.getByRole('button', { name: '退出联机', exact:true }).click();
+  // Rebuilding leaves the business panel open; reopen the independent lobby.
+  await seller.keyboard.press('Escape');
+  await seller.getByRole('dialog').waitFor({ state: 'detached' });
+  await seller.getByRole('button', { name: '联机', exact:true }).click();
+  await seller.getByRole('tab', { name: '账号与云档', exact:true }).click();
+  await seller.getByRole('button', { name: '退出联机并返回单机', exact:true }).click();
   await seller.waitForFunction(()=>(window as any).__store.getState().playMode==='offline');
   assert.equal((await data(seller)).coins,1234);
   report.offlineRestored=true;
-  await seller.getByRole('button', { name: '经营中心' }).click();
-  await seller.getByRole('tab',{name:'联机',exact:true}).click();
-  await seller.getByRole('tab',{name:'账号',exact:true}).click();
+  await seller.getByRole('button',{name:'联机',exact:true}).click();
+  const loginSwitch = seller.locator('.p4-auth-card').getByRole('button', { name: '已有账号？登录', exact: true });
+  if (await loginSwitch.isVisible()) await loginSwitch.click();
   await seller.getByLabel('账号',{exact:true}).fill('browser_seller');
   await seller.getByLabel('密码',{exact:true}).fill('island-browser-pass');
   await seller.getByRole('button',{name:'登录并载入云档',exact:true}).click();

@@ -10,6 +10,7 @@ export function EntityInspector() {
   const selectAnimal = useGameStore((state) => state.selectAnimal);
   const selection = useGameStore((state) => state.selectedStructure);
   const structure = useGameStore((state) => selection ? state.islands[selection.islandId]?.structures[selection.key] : undefined);
+  const island = useGameStore((state) => animal ? state.islands[animal.islandId] : undefined);
   const selectStructure = useGameStore((state) => state.selectStructure);
   const inventory = useGameStore((state) => state.inventory);
   const modal = useGameStore((state) => state.activeModal);
@@ -77,6 +78,8 @@ export function EntityInspector() {
         {ISLAND_CONFIG[animal.islandId].theme === 'tropical' && <span className="market-tag">热带 +15%</span>}
       </span>
     </div>
+    {animal.inEnclosure && island && !Object.values(island.structures).some(item => item.type === 'fence_gate')
+      && <p className="muted" role="note">围栏已闭合：安装「木栅栏门」后，牧工即可进圈自动收获与照料。</p>}
     <div className="p2-stat-grid">{([['饱食', animal.hunger], ['心情', animal.mood], ['清洁', animal.cleanliness], ['亲密', animal.bond / 5]] as Array<[string,number]>).map(([label,value])=><div className="p2-stat" key={label}><span>{label} {Math.round(value)}/100</span><div><i style={{width:Math.min(100,value)+'%'}} /></div></div>)}</div>
     <div className="inspector-care"><button type="button" className="wood-button" disabled={petCooldown>0} onClick={()=>useGameStore.getState().petAnimal(animal.id)}>抚摸{petCooldown>0?' '+petCooldown+'s':''}</button><button type="button" className="wood-button" disabled={groomCooldown>0} onClick={()=>useGameStore.getState().groomAnimal(animal.id)}>刷毛{groomCooldown>0?' '+groomCooldown+'s':''}</button><button type="button" className="wood-button" onClick={()=>{const s=useGameStore.getState();s.herdAnimal(animal.id);s.selectAnimal(null);}}>吹哨牵引</button></div>
     <div className="inspector-care">{(['apple','orange','coconut','peach'] as FruitType[]).filter(fruit=>(inventory[fruit]??0)>0).map(fruit=><button type="button" className="wood-button" key={fruit} title={fruit===config.favoriteFruit?'最爱水果：下一次黄金品质':'水果恢复饱食与心情'} onClick={()=>useGameStore.getState().feedAnimalFruit(animal.id,fruit)}><PixelImage src={PRODUCE_ICON[fruit]} size={18} />{fruit===config.favoriteFruit?'★':''}{inventory[fruit]}</button>)}</div>

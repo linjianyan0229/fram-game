@@ -60,4 +60,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$IMAGE_TAG" --verify-tag --title "创世界 · 海岛牧场 $IMAGE_TAG" --notes-file docs/DOCKER_OFFLINE.md release/*
+          awk -v section="## $IMAGE_TAG" '
+            index($0, section) == 1 { printing = 1 }
+            printing && /^## / && index($0, section) != 1 { exit }
+            printing { print }
+          ' CHANGELOG.md > release-notes.md
+          test -s release-notes.md
+          gh release create "$IMAGE_TAG" --verify-tag --title "创世界 · 海岛牧场 $IMAGE_TAG" --notes-file release-notes.md release/*

@@ -99,22 +99,20 @@ try {
   // Real account UI and isolated API: offline raid snapshot must survive 120 seconds without losses.
   await prepareRaid('raiding');
   report.modeBefore = await page.evaluate(() => { const s = (window as any).__store.getState(); return { coins: s.coins, hp: s.survival.hearthHp, falls: s.survival.fallsCount, wins: s.stats.piratesDefeated }; });
-  await page.getByRole('button', { name: '经营中心' }).click();
-  await page.getByRole('tab', { name: '联机', exact: true }).click();
-  await page.getByRole('tab', { name: '账号', exact: true }).click();
+  await page.getByRole('button', { name: '联机', exact: true }).click();
   await page.getByRole('button', { name: '首次联机？创建账号' }).click();
   await page.getByLabel('岛主昵称', { exact: true }).fill('海风验收');
   await page.getByLabel('账号', { exact: true }).fill('phase3_qa');
   await page.getByLabel('密码', { exact: true }).fill('phase3-browser-pass');
   await page.getByRole('button', { name: '创建账号并载入云档' }).click();
   await page.waitForFunction(() => Boolean((window as any).__store.getState().marketIdentity?.id));
-  await page.getByText('云档已连接', { exact: false }).waitFor();
+  await page.locator('.p4-account-strip .p4-connection.is-online').filter({ hasText: 'WebSocket 已连接' }).waitFor();
   await page.waitForFunction(() => (window as any).__wsOpen === true);
   await page.waitForTimeout(600);
   clock += 120000;
   await page.evaluate(() => { const nativeNow = Date.now.bind(Date); (window as any).__restoreClock = () => { Date.now = nativeNow; }; Date.now = () => nativeNow() + 120000; });
-  await page.getByRole('tab', { name: '账号', exact: true }).click();
-  await page.getByRole('button', { name: '退出联机', exact: true }).click();
+  await page.getByRole('tab', { name: '账号与云档', exact: true }).click();
+  await page.getByRole('button', { name: '退出联机并返回单机', exact: true }).click();
   await page.waitForFunction(() => (window as any).__store.getState().playMode === 'offline');
   report.modeAfter = await page.evaluate(() => { const s = (window as any).__store.getState(); return { coins: s.coins, hp: s.survival.hearthHp, falls: s.survival.fallsCount, wins: s.stats.piratesDefeated, phase: s.pirateRaid.phase, units: s.pirateRaid.pirates.length, shipProgress: s.pirateRaid.shipProgress, cooldown: s.pirateRaid.nextEligibleAt - Date.now(), target: s.pirateRaid.targetIslandId, notice: s.toasts.some((t: any) => t.message.includes('退回外海')) }; });
   for (const key of ['coins', 'hp', 'falls', 'wins']) assert.equal(report.modeAfter[key], report.modeBefore[key]);
@@ -175,7 +173,7 @@ try {
   }
   assert.deepEqual(report.spriteViews.map((x: any) => x.view), ['front', 'back', 'side', 'side']); assert.ok(report.spriteViews[2].flipX !== report.spriteViews[3].flipX); assert.ok(report.spriteViews.every((x: any) => x.spriteMode === 'multiview' && x.magFilter === 1003 && x.alphaTest === .5 && x.frame === 0));
   report.fallbacks = await page.evaluate(() => ['chicken', 'pig', 'alpaca', 'deer', 'gardener'].map(id => ({ id, ...((window as any).__renderer.getState().scene.getObjectByName('multiview-sprite-' + id)?.userData ?? {}) })));
-  assert.ok(report.fallbacks.every((x: any) => x.spriteMode === 'fallback' && x.assetPath));
+  assert.ok(report.fallbacks.every((x: any) => x.spriteMode === 'multiview' && x.atlasType === '16dir' && x.directions === 16 && /\/atlas_16dir\.png$/.test(x.assetPath ?? '')));
   // Let the real locomotion run; collect stride data from browser animation frames.
   await page.evaluate(() => { const store = (window as any).__store; Math.random = () => .6; store.setState({ animals: store.getState().animals.map((a: any) => ({ ...a, socialUntil: 0 })) }); });
   report.gait = await page.evaluate(async () => {
@@ -204,8 +202,17 @@ try {
   await page.waitForTimeout(200);
   report.equipment = await page.evaluate(() => { const s = (window as any).__store.getState(); const scene = (window as any).__renderer.getState().scene; return s.workers.filter((w: any) => Object.keys(w.equipment).length).map((w: any) => ({ role: w.role, ...scene.getObjectByName('equipment-' + w.id).userData })); });
   assert.equal(report.equipment.length, 2); assert.ok(report.equipment.every((item: any) => item.badgesVisible === true)); await closeDialog();
-  report.tier1 = await page.evaluate(paths => { const loaded = performance.getEntriesByType('resource').map(x => new URL(x.name).pathname); return { expected: paths.length, loaded: paths.filter(p => loaded.includes(p)), missing: paths.filter(p => !loaded.includes(p)), pendingTier2Requests: loaded.filter(p => ['chicken','pig','alpaca','deer','gardener','pirate'].some(id => p.includes('/anim/' + id + '/'))) }; }, manifest.assets.filter(a => a.batch === 3 && !/\/(front|back|side)_walk_[0-3]\.png$/.test(a.path)).map(a => a.path));
-  assert.equal(report.tier1.expected, 9); assert.equal(report.tier1.missing.length, 0); assert.equal(report.tier1.pendingTier2Requests.length, 0);
+  report.tier1 = await page.evaluate(() => {
+    const scene = (window as any).__renderer.getState().scene;
+    const sprites: any[] = [];
+    scene.traverse((node: any) => {
+      if (node.name.startsWith('sprite-body-') && node.visible) sprites.push({ id: node.name.slice('sprite-body-'.length), ...node.userData });
+    });
+    return { sprites, invalidAtlases: sprites.filter(sprite => !/\/atlas_(16dir|states)\.png$/.test(sprite.assetPath ?? '')),
+      unlistedPirateAtlases: sprites.filter(sprite => ['pirate','pirate_boss'].includes(sprite.id)) };
+  });
+  assert.ok(report.tier1.sprites.length >= 9); assert.equal(report.tier1.invalidAtlases.length, 0);
+  assert.equal(report.tier1.unlistedPirateAtlases.length, 0, 'island scenes must not retain absent pirate atlas textures');
 
   report.grid = [];
   for (const mode of ['interact', 'build', 'orchard', 'demolish', 'herd', 'interact']) {
@@ -235,7 +242,7 @@ try {
   assert.ok(report.mobile.dialog.scroll <= report.mobile.dialog.width + 1); await closeDialog(); await snap('accepted-mobile');
   assert.equal(errors.length, 0, errors.join(String.fromCharCode(10))); assert.equal(badResponses.length, 0, badResponses.join(String.fromCharCode(10))); assert.equal(failed.length, 0, failed.join(String.fromCharCode(10)));
   report.passed = true;
-  console.log('PASS Phase 3 real Chrome acceptance: P0, rendering, 9 active Batch 3 assets, 360 views, locomotion, interactions and mobile.');
+  console.log('PASS Phase 3 real Chrome acceptance: rendering, 16-direction atlases, camera views, locomotion, interactions and mobile.');
 } catch (error) { report.passed = false; report.error = String(error); await snap('failure'); throw error; }
 finally { await writeFile(root + '/report.json', JSON.stringify(report, null, 2)); }
 });
