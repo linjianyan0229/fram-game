@@ -71,6 +71,11 @@ function waitForSocketEvent(socket: WebSocket, predicate: (event: OnlineRealtime
   });
 }
 
+function waitForInboxEvent(socket: WebSocket, predicate: (event: OnlineRealtimeEvent) => boolean): Promise<OnlineRealtimeEvent> {
+  const existing = inboxes.get(socket)?.find(predicate);
+  return existing ? Promise.resolve(existing) : waitForSocketEvent(socket, predicate);
+}
+
 async function connect(account: Account): Promise<WebSocket> {
   const ticket = await request(account, 'POST', '/api/ws-ticket');
   assert.equal(ticket.statusCode, 200, ticket.body);
@@ -466,6 +471,10 @@ test('simultaneous first connections exchange each online presence exactly once'
   const second = await register();
   await makeFriends(first, second);
   const [firstSocket, secondSocket] = await Promise.all([connect(first), connect(second)]);
+  await Promise.all([
+    waitForInboxEvent(firstSocket, event => event.type === 'presence_update' && event.playerId === second.id && event.online),
+    waitForInboxEvent(secondSocket, event => event.type === 'presence_update' && event.playerId === first.id && event.online),
+  ]);
   await delay(100);
   assert.equal(inboxes.get(firstSocket)!.filter(event => event.type === 'presence_update' && event.playerId === second.id && event.online).length, 1);
   assert.equal(inboxes.get(secondSocket)!.filter(event => event.type === 'presence_update' && event.playerId === first.id && event.online).length, 1);

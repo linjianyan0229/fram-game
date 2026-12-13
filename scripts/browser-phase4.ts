@@ -199,8 +199,8 @@ await withTestDatabase('phase4_browser', async database => {
     const aliceFriendsHistory = alice.waitForResponse(response => response.url().includes('/api/chat/messages?channel=friends') && response.status() === 200);
     const bobFriendsHistory = bob.waitForResponse(response => response.url().includes('/api/chat/messages?channel=friends') && response.status() === 200);
     await Promise.all([
-      alice.getByRole('button', { name: /好友频道/ }).click(),
-      bob.getByRole('button', { name: /好友频道/ }).click(),
+      alice.getByRole('tab', { name: /好友频道/ }).click(),
+      bob.getByRole('tab', { name: /好友频道/ }).click(),
       aliceFriendsHistory, bobFriendsHistory,
     ]);
     await bob.getByLabel('聊天消息', { exact: true }).fill('phase4-friends-realtime-01');
@@ -208,8 +208,8 @@ await withTestDatabase('phase4_browser', async database => {
     await alice.locator('.p4-message-list').getByText('phase4-friends-realtime-01', { exact: true }).waitFor();
 
     await Promise.all([
-      alice.getByRole('button', { name: /世界频道/ }).click(),
-      bob.getByRole('button', { name: /世界频道/ }).click(),
+      alice.getByRole('tab', { name: /世界频道/ }).click(),
+      bob.getByRole('tab', { name: /世界频道/ }).click(),
     ]);
     await alice.getByRole('tab', { name: '社交与好友', exact: true }).click();
     const aliceFriend = alice.locator('.p4-social-grid .p4-social-block').filter({ hasText: '我的好友' }).locator('.p4-person-row').filter({ hasText: bobIdentity.nickname });
@@ -217,7 +217,7 @@ await withTestDatabase('phase4_browser', async database => {
     await aliceFriend.getByRole('button', { name: /私聊/ }).click();
     await alice.getByLabel('聊天消息', { exact: true }).waitFor();
     await aliceDmHistory;
-    await bob.getByRole('tab', { name: '社交与好友', exact: true }).click();
+    await bob.getByRole('tab', { name: /^社交与好友/ }).click();
     const bobFriendRow = bob.locator('.p4-social-grid .p4-social-block').filter({ hasText: '我的好友' }).locator('.p4-person-row').filter({ hasText: aliceIdentity.nickname });
     const bobDmHistory = bob.waitForResponse(response => response.url().includes('/api/chat/messages?channel=dm') && response.status() === 200);
     await bobFriendRow.getByRole('button', { name: /私聊/ }).click();
