@@ -4,10 +4,11 @@ import { AVATAR_IDS, type AvatarId, type ChatChannel, type ChatMessage, type Con
 import { ASSETS } from '../../config/assets';
 import { EQUIPMENT_CONFIG } from '../../config/gameConfig';
 import { ITEM_IDS, ITEM_NAMES } from '../../engine/items';
-import { blockOnlinePlayer, buyMarketListing, cancelMarketListing, claimOnlineMail, createMarketListing, getChatConversations, getChatMessages, getMarketListings, getOnlineFriends, getOnlineLeaderboard, getOnlineMail, getOnlineProfile, markChatRead, readOnlineIdentity, refreshOnlineUnread, removeOnlineFriend, respondFriendRequest, searchOnlinePlayers, sendChatMessage, sendFriendRequest, syncOnlineSave, authenticateOnline, applyCloudSave, unblockOnlinePlayer, updateOnlineAvatar, type OnlineMail } from '../../engine/onlineApi';
+import { blockOnlinePlayer, buyMarketListing, cancelMarketListing, claimOnlineMail, createMarketListing, getChatConversations, getChatMessages, getMarketListings, getOnlineFriends, getOnlineLeaderboard, getOnlineMail, getOnlineProfile, markChatRead, readOnlineIdentity, refreshOnlineUnread, SESSION_EXPIRED_NOTICE, removeOnlineFriend, respondFriendRequest, searchOnlinePlayers, sendChatMessage, sendFriendRequest, signOutOnline, syncOnlineSave, authenticateOnline, applyCloudSave, unblockOnlinePlayer, updateOnlineAvatar, type OnlineMail } from '../../engine/onlineApi';
 import { useGameStore } from '../../store/useGameStore';
 import type { MarketIdentity } from '../../types/game';
 import { ItemIconBadge } from './ItemIconBadge';
+import { avatarIcons, avatarLabels, categoryFor, elapsed, itemName as displayName, marketBasePrices, marketCategories as categories, marketPriceRange, PlayerAvatar } from './onlineUi';
 import { ModalFrame, number, PixelImage } from './uiShared';
 import '../../phase4.css';
 
@@ -26,26 +27,10 @@ const boardTabs: Array<{ id: Board; label: string }> = [
   { id: 'coins', label: '现持金币' }, { id: 'total', label: '累计收益' }, { id: 'level', label: '岛主等级' },
   { id: 'current', label: '当前存活' }, { id: 'best', label: '历史最长' },
 ];
-const categories: Array<{ id: MarketCategory | ''; label: string }> = [
-  { id: '', label: '全部' }, { id: 'produce', label: '畜牧产物' }, { id: 'fruit', label: '水果' },
-  { id: 'golden', label: '黄金产物' }, { id: 'equipment', label: '装备' },
-];
-const avatarLabels: Record<AvatarId, string> = { merchant_captain: '船长', rancher: '牧工', gardener: '园丁', guard: '卫兵', sheep: '绵羊', cow: '奶牛', alpaca: '羊驼', deer: '梅花鹿' };
-const avatarIcons: Record<AvatarId, string> = { merchant_captain: ASSETS.captain, rancher: ASSETS.workers.rancher, gardener: ASSETS.workers.gardener, guard: ASSETS.workers.guard, sheep: ASSETS.animals.sheep.adultIdle, cow: ASSETS.animals.cow.adultIdle, alpaca: ASSETS.animals.alpaca.adultIdle, deer: ASSETS.animals.deer.adultIdle };
 const rarityLabels: Record<string, string> = { common: '普通', uncommon: '精良', rare: '稀有', epic: '史诗' };
 const dmKey = (peerId: string) => `dm:${peerId}`;
-const displayName = (id: string) => (ITEM_NAMES as Record<string, string>)[id] ?? EQUIPMENT_CONFIG[id]?.name ?? id;
-const categoryFor = (id: string): MarketCategory => id.startsWith('golden_') ? 'golden' : ['apple', 'orange', 'coconut', 'peach'].includes(id) ? 'fruit' : 'produce';
-const basePrices: Record<string, number> = { egg: 14, wool: 25, milk: 55, truffle: 95, alpaca_wool: 170, dewdrop: 310, fertilizer: 20, golden_egg: 28, golden_wool: 50, golden_milk: 110, golden_truffle: 190, golden_alpaca_wool: 340, golden_dewdrop: 620, apple: 24, orange: 36, coconut: 62, peach: 145, golden_apple: 48, golden_orange: 72, golden_coconut: 124, golden_peach: 290, oak_crook: 120, golden_shears: 550, copper_can: 220, spirit_can: 800, iron_sword: 260, pirate_cutlass: 900, straw_hat: 90, captain_hat: 600, oak_shield: 200, clover_charm: 420 };
 const boardFor = (board: Board) => board === 'level' ? ['level', undefined] as const : board === 'current' ? ['survival', 'current'] as const : board === 'best' ? ['survival', 'best'] as const : ['coins', board === 'total' ? 'total' : undefined] as const;
 const stageLabel = (stage: string) => stage === 'danger' ? '🔴 危险海域' : stage === 'normal' ? '🟠 普通海域' : '🟢 治愈海域';
-const elapsed = (seconds: number) => seconds >= 86400 ? `${Math.floor(seconds / 86400)}天 ${Math.floor(seconds % 86400 / 3600)}小时` : seconds >= 3600 ? `${Math.floor(seconds / 3600)}小时 ${Math.floor(seconds % 3600 / 60)}分` : `${Math.floor(seconds / 60)}分`;
-
-function PlayerAvatar({ id, avatarId, size = 42 }: { id: string; avatarId?: AvatarId; size?: number }) {
-  const avatar = avatarId ?? 'merchant_captain';
-  return <span className="p4-avatar" style={{ width: size, height: size }}><PixelImage src={avatarIcons[avatar]} alt={id} size={size - 8} /></span>;
-}
-
 function PlayerActions({ player, identity, onDone, onOpenChat }: { player: { id: string; nickname: string; avatarId?: AvatarId }; identity: MarketIdentity; onDone: (text: string) => void; onOpenChat: (peerId: string) => void }) {
   const [busy, setBusy] = useState(false);
   const invite = async () => {
@@ -60,6 +45,7 @@ function PlayerActions({ player, identity, onDone, onOpenChat }: { player: { id:
 export function OnlineWorldModal() {
   const active = useGameStore((state) => state.activeModal === 'online');
   const tab = useGameStore((state) => state.onlineTab);
+  const marketItem = useGameStore((state) => state.activeModal === 'online' && state.onlineTab === 'market' ? state.onlineMarketItem ?? null : null);
   const peerId = useGameStore((state) => state.onlineChatPeerId);
   const identityInStore = useGameStore((state) => state.marketIdentity);
   const playMode = useGameStore((state) => state.playMode);
@@ -94,6 +80,8 @@ export function OnlineWorldModal() {
   const [selectedCategory, setSelectedCategory] = useState<MarketCategory | ''>('');
   const [marketScope, setMarketScope] = useState<'all' | 'mine'>('all');
   const [marketSearch, setMarketSearch] = useState('');
+  const [appliedItem, setAppliedItem] = useState<typeof marketItem>(null);
+  const marketRequest = useRef(0);
   const [searchPlayer, setSearchPlayer] = useState('');
   const [players, setPlayers] = useState<FriendSummary[]>([]);
   const [searchedPlayers, setSearchedPlayers] = useState(false);
@@ -106,6 +94,8 @@ export function OnlineWorldModal() {
   const [shareListingId, setShareListingId] = useState<string | null>(null);
   const [targetListingId, setTargetListingId] = useState<string | null>(null);
   const [chatDraft, setChatDraft] = useState('');
+  const [authError, setAuthError] = useState('');
+  const sessionExpired = useGameStore(state => state.toasts.some(toast => toast.message === SESSION_EXPIRED_NOTICE));
   const [registering, setRegistering] = useState(false);
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -119,6 +109,20 @@ export function OnlineWorldModal() {
   const scrollAnchorRef = useRef<{ height: number; top: number } | null>(null);
   const readQueueRef = useRef(new Map<string, Promise<unknown>>());
   const readTargetRef = useRef(new Map<string, number>());
+
+  useLayoutEffect(() => {
+    setAppliedItem(marketItem);
+    if (!marketItem) return;
+    setListings([]);
+    setMarketScope('all');
+    setSelectedCategory(categoryFor(marketItem));
+    setMarketSearch(ITEM_NAMES[marketItem]);
+    setTargetListingId(null);
+    setShareListingId(null);
+    setListingPicker(false);
+    setNotice('');
+    setError('');
+  }, [marketItem]);
 
   const showNotice = (message: string) => { setNotice(message); setError(''); };
   const showError = (message: unknown) => { setError(message instanceof Error ? message.message : '联机操作失败'); setNotice(''); };
@@ -136,25 +140,35 @@ export function OnlineWorldModal() {
     return next;
   }, [identity, chatTarget]);
 
+  const refreshListings = useCallback(async () => {
+    if (!identity) return;
+    const request = ++marketRequest.current;
+    try {
+      const result = await getMarketListings(identity, selectedCategory || undefined);
+      if (request !== marketRequest.current) return;
+      setListings(result.listings);
+      return result.listings;
+    } catch (error) {
+      if (request === marketRequest.current) throw error;
+    }
+  }, [identity, selectedCategory]);
+
   const refreshTab = useCallback(async () => {
     if (!identity) return;
     setLoading(true);
     try {
       if (tab === 'overview') {
-        const [profileResult, friendsResult, coinResult, levelResult, survivalResult] = await Promise.all([
-          getOnlineProfile(identity), getOnlineFriends(identity), getOnlineLeaderboard(identity, 'coins'),
+        const [friendsResult, coinResult, levelResult, survivalResult] = await Promise.all([
+          getOnlineFriends(identity), getOnlineLeaderboard(identity, 'coins'),
           getOnlineLeaderboard(identity, 'level'), getOnlineLeaderboard(identity, 'survival', 'current'),
         ]);
-        setProfile(profileResult.player);
         setFriendsData(friendsResult);
         setOverviewRanks({ coins: coinResult.me?.rank ?? null, level: levelResult.me?.rank ?? null, survival: survivalResult.me?.rank ?? null });
-      } else if (tab === 'account') {
-        setProfile((await getOnlineProfile(identity)).player);
+
       } else if (tab === 'market') {
-        const response = await getMarketListings(identity, selectedCategory || undefined);
-        setListings(response.listings);
-        if (targetListingId) {
-          const found = response.listings.some((listing) => listing.id === targetListingId);
+        const current = await refreshListings();
+        if (targetListingId && current) {
+          const found = current.some((listing) => listing.id === targetListingId);
           if (found) {
             window.setTimeout(() => document.getElementById(`market-listing-${targetListingId}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 0);
           } else showNotice('该分享挂单已售出、撤销或过期，已显示当前在售商品。');
@@ -178,17 +192,27 @@ export function OnlineWorldModal() {
       await refreshOnlineUnread(identity);
     } catch (caught) { showError(caught); }
     finally { setLoading(false); }
-  }, [identity, tab, selectedCategory, board, chatTarget.channel, chatTarget.peerId, peerId, targetListingId]);
+  }, [identity, tab, refreshListings, board, chatTarget.channel, chatTarget.peerId, peerId, targetListingId]);
 
-  useEffect(() => { if (active && identity) void refreshTab(); }, [active, refreshTab, identity]);
+  // Wait for the order's filters before querying. Subsequent edits belong to the player.
+  const applyingItem = marketItem !== null && marketItem !== appliedItem;
   useEffect(() => {
-    if (!identity || playMode !== 'online') { setProfile(null); return; }
-    let cancelled = false;
-    void getOnlineProfile(identity).then(({ player }) => {
-      if (!cancelled && useGameStore.getState().playMode === 'online' && useGameStore.getState().marketIdentity?.id === identity.id) setProfile(player);
-    }).catch(() => undefined);
-    return () => { cancelled = true; };
-  }, [identity, playMode]);
+    if (active && identityInStore && !applyingItem) void refreshTab();
+    return () => { marketRequest.current++; };
+  }, [active, refreshTab, identityInStore, applyingItem]);
+  const refreshProfile = useCallback(async () => {
+    if (!identity) return;
+    try {
+      const { player } = await getOnlineProfile(identity);
+      if (useGameStore.getState().marketIdentity?.token === identity.token) setProfile(player);
+    } catch (caught) {
+      if (useGameStore.getState().marketIdentity?.token === identity.token) showError(caught);
+    }
+  }, [identity]);
+  useEffect(() => {
+    if (!identityInStore) { setProfile(null); return; }
+    if (active && (tab === 'overview' || tab === 'account')) void refreshProfile();
+  }, [active, tab, identityInStore, refreshProfile]);
   useEffect(() => {
     if (!active || !identity) return;
     const handleEvent = (event: Event) => {
@@ -207,11 +231,11 @@ export function OnlineWorldModal() {
         if (tab === 'social' || tab === 'overview' || tab === 'chat') void getOnlineFriends(identity).then(setFriendsData).catch(showError);
         void refreshOnlineUnread(identity);
       }
-      if (detail.type === 'listing_created' || detail.type === 'listing_sold') void getMarketListings(identity, selectedCategory || undefined).then((result) => setListings(result.listings)).catch(showError);
+      if (tab === 'market' && (detail.type === 'listing_created' || detail.type === 'listing_sold')) void refreshListings().catch(showError);
     };
     window.addEventListener('online-market-event', handleEvent);
     return () => window.removeEventListener('online-market-event', handleEvent);
-  }, [active, identity, tab, chatTarget, selectedCategory, readThrough]);
+  }, [active, identity, tab, chatTarget, refreshListings, readThrough]);
 
   useEffect(() => {
     if (!active || tab !== 'chat' || !identity) return;
@@ -243,9 +267,8 @@ export function OnlineWorldModal() {
     ...equipmentBag.filter((item) => !item.equippedByWorkerId).map((item) => ({ key: `equipment:${item.templateId}:${item.uid}`, itemId: item.templateId, category: 'equipment' as const, quantity: 1, equipmentUid: item.uid, name: displayName(item.templateId) })),
   ], [inventory, equipmentBag]);
   const selectedListing = inventoryChoices.find((item) => item.key === listingItem);
-  const listingBase = selectedListing ? basePrices[selectedListing.itemId] ?? 1 : 1;
-  const minPrice = Math.ceil(listingBase * 0.8);
-  const maxPrice = Math.floor(listingBase * 3.5);
+  const listingBase = selectedListing ? marketBasePrices[selectedListing.itemId] ?? 1 : 1;
+  const { minPrice, maxPrice } = marketPriceRange(listingBase);
   const taxRate = level >= 7 ? 0.03 : 0.05;
   const listingTotal = listingPrice * listingQuantity;
   const expectedNet = listingTotal - Math.floor(listingTotal * taxRate);
@@ -274,12 +297,14 @@ export function OnlineWorldModal() {
   });
 
   const authenticate = async (event: React.FormEvent) => {
-    event.preventDefault(); setBusy(true); setError('');
+    event.preventDefault(); setBusy(true); setAuthError('');
     try {
       const result = await authenticateOnline(username, password, nickname || username, registering);
+      setRegistering(false);
+      setPassword('');
       applyCloudSave(result.identity, result.save);
       showNotice(`已载入 ${result.identity.nickname} 的联机云档。`);
-    } catch (caught) { showError(caught); }
+    } catch (caught) { setAuthError(caught instanceof Error ? caught.message : '登录失败，请重试。'); }
     finally { setBusy(false); }
   };
 
@@ -352,7 +377,7 @@ export function OnlineWorldModal() {
       const result = await sendChatMessage(identity, { channel: chatTarget.channel, ...(chatTarget.peerId ? { recipientId: chatTarget.peerId } : {}), content: `分享挂单：${displayName(listing.itemId)}`, payload });
       setMessages((current) => current.some((message) => message.id === result.message.id) ? current : [...current, result.message]);
       showNotice('挂单卡片已发送到当前会话。');
-    } catch (caught) { showError(caught); }
+    } catch (caught) { setAuthError(caught instanceof Error ? caught.message : '登录失败，请重试。'); }
     finally { setBusy(false); }
   };
 
@@ -466,12 +491,7 @@ export function OnlineWorldModal() {
   const signOut = async () => {
     if (!identity) return;
     setBusy(true);
-    try {
-      await syncOnlineSave(identity);
-      localStorage.removeItem('create-world-online-auth-v1');
-      useGameStore.getState().restoreOfflineSave();
-      setNotice('已退出联机并返回本机存档。');
-    } catch (caught) { showError(caught); }
+    try { await signOutOnline(identity); }
     finally { setBusy(false); }
   };
 
@@ -483,20 +503,21 @@ export function OnlineWorldModal() {
       <div className="p4-risk-guide"><span>0–7 天　🟢 治愈</span><i /><span>7–30 天　🟠 普通</span><i /><span>30 天后　🔴 危险</span></div>
     </section>
     <form className="p4-auth-card" onSubmit={(event) => void authenticate(event)}><div className="p4-auth-icon"><Globe2 size={25} /></div><h2>{registering ? '创建岛主账号' : '登录联机海域'}</h2><p>登录后载入与单机进度独立的云端海岛。</p>
+      {(authError || (sessionExpired && !registering)) && <div className="p4-feedback error" role="alert">{authError || SESSION_EXPIRED_NOTICE}</div>}
       {registering && <label>岛主昵称<input autoComplete="nickname" maxLength={24} value={nickname} onChange={(event) => setNickname(event.target.value)} required /></label>}
       <label>账号<input aria-label="账号" autoComplete="username" minLength={3} maxLength={24} value={username} onChange={(event) => setUsername(event.target.value)} required /></label>
       <label>密码<input aria-label="密码" type="password" autoComplete={registering ? 'new-password' : 'current-password'} minLength={8} maxLength={72} value={password} onChange={(event) => setPassword(event.target.value)} required /></label>
       <button className="p4-primary-button" type="submit" disabled={busy}>{busy ? <LoaderCircle className="p4-spin" size={17} /> : <ShieldCheck size={17} />}{registering ? '创建账号并载入云档' : '登录并载入云档'}</button>
-      <button className="p4-link-button" type="button" onClick={() => setRegistering((value) => !value)}>{registering ? '已有账号？登录' : '首次联机？创建账号'}</button>
+      <button className="p4-link-button" type="button" onClick={() => { setAuthError(''); setRegistering((value) => !value); }}>{registering ? '已有账号？登录' : '首次联机？创建账号'}</button>
       <small>密码至少 8 位，账号为 3–24 位</small>
     </form>
   </div> : <>
-    <header className="p4-account-strip"><PlayerAvatar id={identity.nickname} avatarId={profile?.avatarId} size={48} /><div className="p4-account-name"><strong>{identity.nickname}</strong><span>@{identity.username}</span></div><span className={'p4-connection ' + (connected ? 'is-online' : 'is-waiting')}><i />{connected ? 'WebSocket 已连接' : '联机重连中'}</span><span className="p4-stage-chip">{stageLabel(serverStage)}<small>{elapsed(survivalSeconds)} 存活</small></span><strong className="p4-balance"><PixelImage src={ASSETS.icons.coin} size={21} />{number(coins)}</strong><button type="button" className="p4-icon-button" aria-label="同步云档" title="同步云档" disabled={busy} onClick={() => void syncOnlineSave(identity).then(() => showNotice('云档已同步。')).catch(showError)}><ShieldCheck size={17} /></button><button type="button" className="p4-icon-button" aria-label="刷新数据" title="刷新当前页面数据" disabled={loading} onClick={() => void refreshTab()}><RefreshCw className={loading ? 'p4-spin' : ''} size={17} /></button></header>
+    <header className="p4-account-strip"><PlayerAvatar name={identity.nickname} avatarId={profile?.avatarId} loading={profile?.id !== identity.id} size={48} /><div className="p4-account-name"><strong>{identity.nickname}</strong><span>@{identity.username}</span></div><span className={'p4-connection ' + (connected ? 'is-online' : 'is-waiting')}><i />{connected ? 'WebSocket 已连接' : '联机重连中'}</span><span className="p4-stage-chip">{stageLabel(serverStage)}<small>{elapsed(survivalSeconds)} 存活</small></span><strong className="p4-balance"><PixelImage src={ASSETS.icons.coin} size={21} />{number(coins)}</strong><button type="button" className="p4-icon-button" aria-label="同步云档" title="同步云档" disabled={busy} onClick={() => void syncOnlineSave(identity).then(() => showNotice('云档已同步。')).catch(showError)}><ShieldCheck size={17} /></button><button type="button" className="p4-icon-button" aria-label="刷新数据" title="刷新当前页面数据" disabled={loading} onClick={() => { void refreshProfile(); void refreshTab(); }}><RefreshCw className={loading ? 'p4-spin' : ''} size={17} /></button></header>
     <div className="p4-main-layout"><nav className="p4-sidebar" role="tablist" aria-label="联机大厅分页">{tabs.map(({ id, label, icon: Icon }) => <button type="button" role="tab" key={id} aria-selected={tab === id} className={tab === id ? 'active' : ''} onClick={() => chooseTab(id)}><Icon size={18} /><span>{label}</span>{id === 'mail' && unread.mail > 0 && <b>{unread.mail}</b>}{id === 'social' && unread.friendRequests > 0 && <b>{unread.friendRequests}</b>}{id === 'chat' && unread.dm + unread.friendsChat > 0 && <b>{unread.dm + unread.friendsChat}</b>}</button>)}</nav>
       <section className="p4-canvas" role="tabpanel" aria-label={tabs.find((entry) => entry.id === tab)?.label}>
         {notice && <div className="p4-feedback success" role="status"><BadgeCheck size={16} />{notice}<button aria-label="关闭提示" onClick={() => setNotice('')}><X size={14} /></button></div>}{error && <div className="p4-feedback error" role="alert">{error}<button aria-label="关闭提示" onClick={() => setError('')}><X size={14} /></button></div>}
 
-        {tab === 'overview' && <section className="p4-page"><div className="p4-page-heading"><div><h2>欢迎回到港湾，{identity.nickname}</h2><p>海风正好，看看群岛近况。</p></div><span className="p4-stage-chip">{stageLabel(serverStage)}</span></div><div className="p4-overview-profile"><PlayerAvatar id={identity.nickname} avatarId={profile?.avatarId} size={64} /><div><strong>{identity.nickname}</strong><span>@{identity.username} · Lv.{level}</span><small>{ownedIslands} 座岛屿 · 最高岛阶 Tier {oldestTier} · 击退海盗 {useGameStore.getState().stats.piratesDefeated} 次</small></div><span className="p4-best-survival">历史最长<br /><b>{elapsed(survival.bestSurvivalSeconds)}</b></span></div><div className="p4-progress-card"><div className="p4-progress-copy"><div><strong>海域生存演进</strong><span>{stageLabel(serverStage)}</span></div><span>{nextStageSeconds ? `距下一海域 ${elapsed(nextStageRemaining)}` : '已抵达最高风险阶段'}</span></div><div className="p4-survival-track"><span style={{ width: `${Math.min(serverStage === 'cozy' ? 33.3 : serverStage === 'normal' ? 66.7 : 100, Math.max(4, survivalSeconds / (30 * 86400) * 100))}%` }} /></div><div className="p4-progress-labels"><span>0 天</span><span>7 天</span><span>30 天</span></div></div><div className="p4-metric-grid p4-overview-metrics">
+        {tab === 'overview' && <section className="p4-page"><div className="p4-page-heading"><div><h2>欢迎回到港湾，{identity.nickname}</h2><p>海风正好，看看群岛近况。</p></div><span className="p4-stage-chip">{stageLabel(serverStage)}</span></div><div className="p4-overview-profile"><PlayerAvatar name={identity.nickname} avatarId={profile?.avatarId} size={64} /><div><strong>{identity.nickname}</strong><span>@{identity.username} · Lv.{level}</span><small>{ownedIslands} 座岛屿 · 最高岛阶 Tier {oldestTier} · 击退海盗 {useGameStore.getState().stats.piratesDefeated} 次</small></div><span className="p4-best-survival">历史最长<br /><b>{elapsed(survival.bestSurvivalSeconds)}</b></span></div><div className="p4-progress-card"><div className="p4-progress-copy"><div><strong>海域生存演进</strong><span>{stageLabel(serverStage)}</span></div><span>{nextStageSeconds ? `距下一海域 ${elapsed(nextStageRemaining)}` : '已抵达最高风险阶段'}</span></div><div className="p4-survival-track"><span style={{ width: `${Math.min(serverStage === 'cozy' ? 33.3 : serverStage === 'normal' ? 66.7 : 100, Math.max(4, survivalSeconds / (30 * 86400) * 100))}%` }} /></div><div className="p4-progress-labels"><span>0 天</span><span>7 天</span><span>30 天</span></div></div><div className="p4-metric-grid p4-overview-metrics">
           <article className="p4-overview-card p4-overview-rank-card"><div className="p4-overview-card-heading"><Trophy size={22} /><span><strong>海域排名</strong><small>查看群岛中的经营与远航名次</small></span></div><div className="p4-overview-rank-links">
             <button type="button" className="p4-overview-rank-link" onClick={() => { setBoard('coins'); chooseTab('boards'); }}><span>金币榜</span><strong>{overviewRanks.coins ? `#${overviewRanks.coins}` : '未上榜'}</strong><small>{number(coins)} 金币</small></button>
             <button type="button" className="p4-overview-rank-link" onClick={() => { setBoard('level'); chooseTab('boards'); }}><span>等级榜</span><strong>{overviewRanks.level ? `#${overviewRanks.level}` : '未上榜'}</strong><small>Lv.{level} · {xp} XP</small></button>
@@ -507,9 +528,9 @@ export function OnlineWorldModal() {
         </div><div className="p4-shortcuts"><button type="button" onClick={() => chooseTab('market')}><ShoppingBag size={18} />逛交易所<ChevronDown size={15} /></button><button type="button" onClick={() => chooseTab('chat')}><MessageCircle size={18} />进入港湾聊天<ChevronDown size={15} /></button></div></section>}
 
         {tab === 'market' && <section className="p4-page"><div className="p4-page-heading"><div><h2>海港交易所</h2><p>查看岛主挂单，或为云档库存发布报价。</p></div><button className="p4-primary-button p4-publish-button" type="button" onClick={() => setListingPicker((open) => !open)}><span>＋ 发布挂单</span></button></div><div className="p4-toolbar"><div className="p4-segment"><button type="button" aria-pressed={marketScope === 'all'} onClick={() => setMarketScope('all')}>全部在售</button><button type="button" aria-pressed={marketScope === 'mine'} onClick={() => setMarketScope('mine')}>我的挂单</button></div><div className="p4-category-strip" role="tablist" aria-label="商品分类">{categories.map((category) => <button type="button" role="tab" aria-selected={selectedCategory === category.id} key={category.id} onClick={() => setSelectedCategory(category.id)}>{category.label}</button>)}</div></div><div className="p4-market-tools"><label className="p4-search"><Search size={16} /><input aria-label="搜索市场商品" placeholder="商品或岛主" value={marketSearch} onChange={(event) => setMarketSearch(event.target.value)} /></label><select aria-label="市场排序" value={order} onChange={(event) => setOrder(event.target.value)}><option value="price_asc">单价从低到高</option><option value="price_desc">单价从高到低</option><option value="created_desc">最新发布</option></select></div>
-          {listingPicker && <form className="p4-listing-drawer" onSubmit={(event) => void submitListing(event)}><div className="p4-drawer-head"><div><strong>选择云档库存</strong><span>可售产物、水果与未穿戴装备</span></div><button type="button" aria-label="关闭发布挂单" onClick={() => setListingPicker(false)}><X size={17} /></button></div><div className="p4-choice-categories">{categories.map((category) => <button type="button" key={category.id} aria-pressed={listingCategory === category.id} onClick={() => { setListingCategory(category.id); setListingItem(''); }}>{category.label}</button>)}</div><div className="p4-choice-grid">{inventoryChoices.filter((item) => !listingCategory || item.category === listingCategory).map((item) => <button type="button" key={item.key} aria-pressed={listingItem === item.key} onClick={() => { setListingItem(item.key); setListingCategory(item.category); setListingPrice(Math.min(Math.floor((basePrices[item.itemId] ?? 20) * 1.5), Math.floor((basePrices[item.itemId] ?? 20) * 3.5))); setListingQuantity(1); }}><ItemIconBadge itemId={item.itemId} quantity={item.quantity} size={42} /><span>{item.name}</span><small>库存 ×{item.quantity}</small></button>)}{!inventoryChoices.filter((item) => !listingCategory || item.category === listingCategory).length && <p className="p4-subtle" style={{ gridColumn: '1 / -1', margin: '8px 0' }}>当前分类下暂无可上架的云档库存，先回岛收获产物或打造装备吧。</p>}</div>{selectedListing && <div className="p4-price-editor"><div className="p4-selected-item"><ItemIconBadge itemId={selectedListing.itemId} size={55} /><span><strong>{selectedListing.name}</strong><small>NPC 基础价 {number(listingBase)} 金 · 合法范围 {minPrice}–{maxPrice} 金</small></span></div><div className="p4-quick-prices">{[0.8, 1, 1.5, 2.5].map((multiplier) => <button type="button" key={multiplier} onClick={() => setListingPrice(Math.max(minPrice, Math.min(maxPrice, Math.round(listingBase * multiplier))))}>{multiplier.toFixed(1)}×</button>)}</div><div className="p4-price-fields"><label>单价<input aria-label="单价" type="number" min={minPrice} max={maxPrice} value={listingPrice} onChange={(event) => setListingPrice(Number(event.target.value))} /></label>{selectedListing.category !== 'equipment' && <label>数量<input aria-label="数量" type="number" min={1} max={Math.min(10000, selectedListing.quantity)} value={listingQuantity} onChange={(event) => setListingQuantity(Number(event.target.value))} /></label>}<div className="p4-price-receipt"><span>成交总额 <b>{number(listingTotal)}</b></span><span>交易税 ({Math.round(taxRate * 100)}%) <b>−{number(Math.floor(listingTotal * taxRate))}</b></span><strong>预计到手 {number(expectedNet)} 金</strong></div></div><button type="submit" className="p4-primary-button" disabled={busy || !listingItem || listingPrice < minPrice || listingPrice > maxPrice || listingQuantity < 1 || listingQuantity > selectedListing.quantity}>{busy ? '正在发布…' : '确认发布挂单'}</button></div>}</form>}
+          {listingPicker && <form className="p4-listing-drawer" onSubmit={(event) => void submitListing(event)}><div className="p4-drawer-head"><div><strong>选择云档库存</strong><span>可售产物、水果与未穿戴装备</span></div><button type="button" aria-label="关闭发布挂单" onClick={() => setListingPicker(false)}><X size={17} /></button></div><div className="p4-choice-categories">{categories.map((category) => <button type="button" key={category.id} aria-pressed={listingCategory === category.id} onClick={() => { setListingCategory(category.id); setListingItem(''); }}>{category.label}</button>)}</div><div className="p4-choice-grid">{inventoryChoices.filter((item) => !listingCategory || item.category === listingCategory).map((item) => <button type="button" key={item.key} aria-pressed={listingItem === item.key} onClick={() => { setListingItem(item.key); setListingCategory(item.category); setListingPrice(Math.floor(marketBasePrices[item.itemId] * 1.5)); setListingQuantity(1); }}><ItemIconBadge itemId={item.itemId} quantity={item.quantity} size={42} /><span>{item.name}</span><small>库存 ×{item.quantity}</small></button>)}{!inventoryChoices.filter((item) => !listingCategory || item.category === listingCategory).length && <p className="p4-subtle" style={{ gridColumn: '1 / -1', margin: '8px 0' }}>当前分类下暂无可上架的云档库存，先回岛收获产物或打造装备吧。</p>}</div>{selectedListing && <div className="p4-price-editor"><div className="p4-selected-item"><ItemIconBadge itemId={selectedListing.itemId} size={55} /><span><strong>{selectedListing.name}</strong><small>市场基准价 {number(listingBase)} 金 · 合法范围 {minPrice}–{maxPrice} 金</small></span></div><div className="p4-quick-prices">{[0.8, 1, 1.5, 2.5].map((multiplier) => <button type="button" key={multiplier} onClick={() => setListingPrice(Math.max(minPrice, Math.min(maxPrice, Math.round(listingBase * multiplier))))}>{multiplier.toFixed(1)}×</button>)}</div><div className="p4-price-fields"><label>单价<input aria-label="单价" type="number" min={minPrice} max={maxPrice} value={listingPrice} onChange={(event) => setListingPrice(Number(event.target.value))} /></label>{selectedListing.category !== 'equipment' && <label>数量<input aria-label="数量" type="number" min={1} max={Math.min(10000, selectedListing.quantity)} value={listingQuantity} onChange={(event) => setListingQuantity(Number(event.target.value))} /></label>}<div className="p4-price-receipt"><span>成交总额 <b>{number(listingTotal)}</b></span><span>交易税 ({Math.round(taxRate * 100)}%) <b>−{number(Math.floor(listingTotal * taxRate))}</b></span><strong>预计到手 {number(expectedNet)} 金</strong></div></div><button type="submit" className="p4-primary-button" disabled={busy || !listingItem || listingPrice < minPrice || listingPrice > maxPrice || listingQuantity < 1 || listingQuantity > selectedListing.quantity}>{busy ? '正在发布…' : '确认发布挂单'}</button></div>}</form>}
           <div className="p4-listing-grid">{visibleListings.map((listing) => {
-            const itemBase = basePrices[listing.itemId] ?? 1;
+            const itemBase = marketBasePrices[listing.itemId] ?? 1;
             const ratio = listing.unitPrice / itemBase;
             const priceTone = ratio <= 1 ? 'good' : ratio >= 2 ? 'high' : 'fair';
             return <article id={`market-listing-${listing.id}`} data-listing-id={listing.id} className={`p4-listing-card p2-market-row${targetListingId === listing.id ? ' is-highlighted' : ''}`} key={listing.id}>
@@ -519,7 +540,7 @@ export function OnlineWorldModal() {
                 <strong className="p4-listing-price">{number(listing.unitPrice)} 金币</strong>
                 <span>{listing.category === 'equipment' ? rarityLabels[EQUIPMENT_CONFIG[listing.itemId]?.rarity ?? 'common'] + '装备' : categories.find((item) => item.id === listing.category)?.label}</span>
               </div></div>
-              <footer className="p4-listing-footer"><div className="p4-listing-seller"><PlayerAvatar id={listing.sellerNickname} size={34} /><span>卖家 <strong>{listing.sellerNickname}</strong><small>剩余 {Math.max(0, Math.ceil((listing.expiresAt - Date.now()) / 3600000))} 小时</small></span>
+              <footer className="p4-listing-footer"><div className="p4-listing-seller"><PlayerAvatar name={listing.sellerNickname} size={34} /><span>卖家 <strong>{listing.sellerNickname}</strong><small>剩余 {Math.max(0, Math.ceil((listing.expiresAt - Date.now()) / 3600000))} 小时</small></span>
                 {listing.sellerId !== identity.id && <PlayerActions player={{ id: listing.sellerId, nickname: listing.sellerNickname, avatarId: 'merchant_captain' }} identity={identity} onDone={showNotice} onOpenChat={(id) => openChat(id, listing.sellerNickname)} />}
               </div><div className="p4-listing-actions"><span className="p4-listing-total">共 {number(listing.totalPrice)} 金币</span><div>
                 {listing.sellerId === identity.id ? <button type="button" className="p4-small-button" disabled={busy} onClick={() => void cancel(listing.id)}>撤单</button> : <button type="button" className="p4-buy-button" disabled={busy || coins < listing.totalPrice} onClick={() => void buy(listing.id)}>购买</button>}
@@ -529,11 +550,11 @@ export function OnlineWorldModal() {
             </article>;
           })}{!visibleListings.length && <div className="p4-empty">{loading ? '正在载入交易所…' : '暂时没有符合条件的挂单。'}</div>}</div></section>}
 
-        {tab === 'boards' && <section className="p4-page"><div className="p4-page-heading"><div><h2>海域榜单</h2><p>记录每位岛主的经营与远航历程。</p></div></div><div className="p4-board-tabs" role="tablist" aria-label="榜单类型">{boardTabs.map((entry) => <button type="button" role="tab" aria-selected={board === entry.id} key={entry.id} onClick={() => setBoard(entry.id)}>{entry.label}</button>)}</div><div className="p4-podium-stage" aria-label="前三名领奖台"><div className="p4-podium">{podiumEntries.map((entry) => <article className={`p4-podium-card place-${entry.rank}`} key={entry.playerId}><span className="p4-medal">{entry.rank === 1 ? '冠' : entry.rank === 2 ? '亚' : '季'}</span><PlayerAvatar id={entry.nickname} avatarId={entry.avatarId as AvatarId | undefined} size={54} /><strong>{entry.nickname}</strong><span>{board === 'coins' ? `${number(entry.coins ?? 0)} 金币` : board === 'total' ? `${number(entry.totalEarned ?? 0)} 累计收益` : board === 'level' ? `Lv.${entry.level} · ${number(entry.xp ?? 0)} XP` : elapsed(entry.survivalSeconds ?? 0)}</span><div className="p4-board-actions">{identity && entry.playerId !== identity.id && <PlayerActions player={{ id: entry.playerId, nickname: entry.nickname, avatarId: entry.avatarId as AvatarId | undefined }} identity={identity} onDone={showNotice} onOpenChat={openChat} />}</div></article>)}</div></div><div className="p4-board-list">{(leaderboard?.entries.slice(3) ?? []).map((entry) => <article className="p4-board-row" key={entry.playerId}><b>#{entry.rank}</b><PlayerAvatar id={entry.nickname} avatarId={entry.avatarId as AvatarId | undefined} size={36} /><strong>{entry.nickname}</strong><span>{board === 'coins' ? `${number(entry.coins ?? 0)} 金币` : board === 'total' ? `${number(entry.totalEarned ?? 0)} 金币` : board === 'level' ? `Lv.${entry.level}` : elapsed(entry.survivalSeconds ?? 0)}</span><div className="p4-board-actions">{identity && entry.playerId !== identity.id && <PlayerActions player={{ id: entry.playerId, nickname: entry.nickname, avatarId: entry.avatarId as AvatarId | undefined }} identity={identity} onDone={showNotice} onOpenChat={openChat} />}</div></article>)}</div>{leaderboard?.me && <footer className="p4-my-rank">我的排名 <strong>#{leaderboard.me.rank}</strong><span>{leaderboard.me.differenceToPrevious > 0 ? `距上一名 ${number(leaderboard.me.differenceToPrevious)}` : '已在榜首'}</span></footer>}{!leaderboard?.entries.length && <div className="p4-empty">{loading ? '正在读取海域榜单…' : '榜单暂无记录。'}</div>}</section>}
+        {tab === 'boards' && <section className="p4-page"><div className="p4-page-heading"><div><h2>海域榜单</h2><p>记录每位岛主的经营与远航历程。</p></div></div><div className="p4-board-tabs" role="tablist" aria-label="榜单类型">{boardTabs.map((entry) => <button type="button" role="tab" aria-selected={board === entry.id} key={entry.id} onClick={() => setBoard(entry.id)}>{entry.label}</button>)}</div><div className="p4-podium-stage" aria-label="前三名领奖台"><div className="p4-podium">{podiumEntries.map((entry) => <article className={`p4-podium-card place-${entry.rank}`} key={entry.playerId}><span className="p4-medal">{entry.rank === 1 ? '冠' : entry.rank === 2 ? '亚' : '季'}</span><PlayerAvatar name={entry.nickname} avatarId={entry.avatarId as AvatarId | undefined} size={54} /><strong>{entry.nickname}</strong><span>{board === 'coins' ? `${number(entry.coins ?? 0)} 金币` : board === 'total' ? `${number(entry.totalEarned ?? 0)} 累计收益` : board === 'level' ? `Lv.${entry.level} · ${number(entry.xp ?? 0)} XP` : elapsed(entry.survivalSeconds ?? 0)}</span><div className="p4-board-actions">{identity && entry.playerId !== identity.id && <PlayerActions player={{ id: entry.playerId, nickname: entry.nickname, avatarId: entry.avatarId as AvatarId | undefined }} identity={identity} onDone={showNotice} onOpenChat={openChat} />}</div></article>)}</div></div><div className="p4-board-list">{(leaderboard?.entries.slice(3) ?? []).map((entry) => <article className="p4-board-row" key={entry.playerId}><b>#{entry.rank}</b><PlayerAvatar name={entry.nickname} avatarId={entry.avatarId as AvatarId | undefined} size={36} /><strong>{entry.nickname}</strong><span>{board === 'coins' ? `${number(entry.coins ?? 0)} 金币` : board === 'total' ? `${number(entry.totalEarned ?? 0)} 金币` : board === 'level' ? `Lv.${entry.level}` : elapsed(entry.survivalSeconds ?? 0)}</span><div className="p4-board-actions">{identity && entry.playerId !== identity.id && <PlayerActions player={{ id: entry.playerId, nickname: entry.nickname, avatarId: entry.avatarId as AvatarId | undefined }} identity={identity} onDone={showNotice} onOpenChat={openChat} />}</div></article>)}</div>{leaderboard?.me && <footer className="p4-my-rank">我的排名 <strong>#{leaderboard.me.rank}</strong><span>{leaderboard.me.differenceToPrevious > 0 ? `距上一名 ${number(leaderboard.me.differenceToPrevious)}` : '已在榜首'}</span></footer>}{!leaderboard?.entries.length && <div className="p4-empty">{loading ? '正在读取海域榜单…' : '榜单暂无记录。'}</div>}</section>}
 
-        {tab === 'social' && <section className="p4-page"><div className="p4-page-heading"><div><h2>社交与好友</h2><p>认识岛主、管理好友申请与屏蔽名单。</p></div><span className="p4-count-chip">{friendsData?.friends.length ?? 0} / 100 好友</span></div><form className="p4-player-search" onSubmit={(event) => void search(event)}><Search size={17} /><input aria-label="搜索岛主" placeholder="搜索昵称或账号" value={searchPlayer} onChange={(event) => setSearchPlayer(event.target.value)} /><button className="p4-primary-button" type="submit" disabled={busy}>搜索岛主</button></form>{players.length > 0 ? <section className="p4-social-block"><h3>搜索结果</h3>{players.map((player) => <article className="p4-person-row" key={player.id}><PlayerAvatar id={player.nickname} avatarId={player.avatarId} /><div><strong>{player.nickname}</strong><span>@{player.username} · Lv.{player.level} · {player.online ? '在线' : '离线'}</span></div><span className="p4-relation">{player.relation === 'friend' ? '已是好友' : player.relation === 'outgoing' ? '已发送申请' : player.relation === 'incoming' ? '待处理申请' : player.relation === 'blocked' ? '已屏蔽' : ''}</span>{player.relation === 'none' && identity && <PlayerActions player={player} identity={identity} onDone={showNotice} onOpenChat={openChat} />}{player.relation === 'friend' && <button type="button" className="p4-small-button" onClick={() => openChat(player.id, player.nickname)}><MessageCircle size={14} />私聊</button>}{player.relation === 'blocked' && identity && <button type="button" className="p4-small-button" onClick={() => void toggleBlock(player, true)}>解除屏蔽</button>}</article>)}</section> : searchedPlayers && <section className="p4-social-block"><p className="p4-subtle" style={{ margin: 0 }}>未找到匹配的岛主，请换个昵称或账号关键词试试。</p></section>}
-          <div className="p4-social-grid"><section className="p4-social-block"><h3>收到的申请 <span>{friendsData?.incomingRequests.length ?? 0}</span></h3>{friendsData?.incomingRequests.map((request) => <article className="p4-person-row" key={request.id}><PlayerAvatar id={request.player.nickname} avatarId={request.player.avatarId} /><div><strong>{request.player.nickname}</strong><span>{request.message || '想与你成为好友'} · Lv.{request.player.level}</span></div><div className="p4-inline-actions"><button type="button" className="p4-primary-button" onClick={() => void actOnFriendRequest(request, 'accept')}>接受</button><button type="button" className="p4-small-button" onClick={() => void actOnFriendRequest(request, 'reject')}>拒绝</button></div></article>)}{!friendsData?.incomingRequests.length && <p className="p4-subtle">暂无新的好友申请。</p>}<h3 className="p4-subheading">已发出的申请</h3>{friendsData?.outgoingRequests.map((request) => <article className="p4-person-row compact" key={request.id}><PlayerAvatar id={request.player.nickname} avatarId={request.player.avatarId} size={34} /><div><strong>{request.player.nickname}</strong><span>等待对方回应</span></div><span className="p4-relation">待回应</span></article>)}</section>
-            <section className="p4-social-block"><h3>我的好友 <span>{friendsData?.friends.length ?? 0}</span></h3>{friendsData?.friends.map((friend) => <article className="p4-person-row" key={friend.id}><PlayerAvatar id={friend.nickname} avatarId={friend.avatarId} /><div><strong>{friend.nickname}</strong><span>@{friend.username} · Lv.{friend.level} · {friend.online ? '在线' : '离线'}</span></div><span className={'p4-presence ' + (friend.online ? 'online' : '')}>{friend.online ? '在线' : '离线'}</span><div className="p4-inline-actions"><button type="button" className="p4-small-button" onClick={() => openChat(friend.id, friend.nickname)}><MessageCircle size={14} />私聊</button><button type="button" className="p4-small-button" aria-label={`管理 ${friend.nickname}`} aria-expanded={managingFriendId === friend.id} aria-controls={`friend-menu-${friend.id}`} onClick={() => setManagingFriendId((current) => current === friend.id ? null : friend.id)}>管理</button></div>{managingFriendId === friend.id && <div id={`friend-menu-${friend.id}`} className="p4-friend-menu" role="group" aria-label={`${friend.nickname} 的好友管理操作`}><button type="button" onClick={() => { setManagingFriendId(null); void removeFriend(friend); }}>移除好友</button><button type="button" onClick={() => { setManagingFriendId(null); void toggleBlock(friend, false); }}>屏蔽此人</button></div>}</article>)}{!friendsData?.friends.length && <p className="p4-subtle">还没有好友，搜索岛主来认识新伙伴。</p>}<h3 className="p4-subheading">已屏蔽</h3>{friendsData?.blocked.map((player) => <article className="p4-person-row compact" key={player.id}><PlayerAvatar id={player.nickname} avatarId={player.avatarId} size={34} /><div><strong>{player.nickname}</strong><span>@{player.username}</span></div><button type="button" className="p4-small-button" onClick={() => void toggleBlock(player, true)}>解除屏蔽</button></article>)}</section></div></section>}
+        {tab === 'social' && <section className="p4-page"><div className="p4-page-heading"><div><h2>社交与好友</h2><p>认识岛主、管理好友申请与屏蔽名单。</p></div><span className="p4-count-chip">{friendsData?.friends.length ?? 0} / 100 好友</span></div><form className="p4-player-search" onSubmit={(event) => void search(event)}><Search size={17} /><input aria-label="搜索岛主" placeholder="搜索昵称或账号" value={searchPlayer} onChange={(event) => setSearchPlayer(event.target.value)} /><button className="p4-primary-button" type="submit" disabled={busy}>搜索岛主</button></form>{players.length > 0 ? <section className="p4-social-block"><h3>搜索结果</h3>{players.map((player) => <article className="p4-person-row" key={player.id}><PlayerAvatar name={player.nickname} avatarId={player.avatarId} /><div><strong>{player.nickname}</strong><span>@{player.username} · Lv.{player.level} · {player.online ? '在线' : '离线'}</span></div><span className="p4-relation">{player.relation === 'friend' ? '已是好友' : player.relation === 'outgoing' ? '已发送申请' : player.relation === 'incoming' ? '待处理申请' : player.relation === 'blocked' ? '已屏蔽' : ''}</span>{player.relation === 'none' && identity && <PlayerActions player={player} identity={identity} onDone={showNotice} onOpenChat={openChat} />}{player.relation === 'friend' && <button type="button" className="p4-small-button" onClick={() => openChat(player.id, player.nickname)}><MessageCircle size={14} />私聊</button>}{player.relation === 'blocked' && identity && <button type="button" className="p4-small-button" onClick={() => void toggleBlock(player, true)}>解除屏蔽</button>}</article>)}</section> : searchedPlayers && <section className="p4-social-block"><p className="p4-subtle" style={{ margin: 0 }}>未找到匹配的岛主，请换个昵称或账号关键词试试。</p></section>}
+          <div className="p4-social-grid"><section className="p4-social-block"><h3>收到的申请 <span>{friendsData?.incomingRequests.length ?? 0}</span></h3>{friendsData?.incomingRequests.map((request) => <article className="p4-person-row" key={request.id}><PlayerAvatar name={request.player.nickname} avatarId={request.player.avatarId} /><div><strong>{request.player.nickname}</strong><span>{request.message || '想与你成为好友'} · Lv.{request.player.level}</span></div><div className="p4-inline-actions"><button type="button" className="p4-primary-button" onClick={() => void actOnFriendRequest(request, 'accept')}>接受</button><button type="button" className="p4-small-button" onClick={() => void actOnFriendRequest(request, 'reject')}>拒绝</button></div></article>)}{!friendsData?.incomingRequests.length && <p className="p4-subtle">暂无新的好友申请。</p>}<h3 className="p4-subheading">已发出的申请</h3>{friendsData?.outgoingRequests.map((request) => <article className="p4-person-row compact" key={request.id}><PlayerAvatar name={request.player.nickname} avatarId={request.player.avatarId} size={34} /><div><strong>{request.player.nickname}</strong><span>等待对方回应</span></div><span className="p4-relation">待回应</span></article>)}</section>
+            <section className="p4-social-block"><h3>我的好友 <span>{friendsData?.friends.length ?? 0}</span></h3>{friendsData?.friends.map((friend) => <article className="p4-person-row" key={friend.id}><PlayerAvatar name={friend.nickname} avatarId={friend.avatarId} /><div><strong>{friend.nickname}</strong><span>@{friend.username} · Lv.{friend.level} · {friend.online ? '在线' : '离线'}</span></div><span className={'p4-presence ' + (friend.online ? 'online' : '')}>{friend.online ? '在线' : '离线'}</span><div className="p4-inline-actions"><button type="button" className="p4-small-button" onClick={() => openChat(friend.id, friend.nickname)}><MessageCircle size={14} />私聊</button><button type="button" className="p4-small-button" aria-label={`管理 ${friend.nickname}`} aria-expanded={managingFriendId === friend.id} aria-controls={`friend-menu-${friend.id}`} onClick={() => setManagingFriendId((current) => current === friend.id ? null : friend.id)}>管理</button></div>{managingFriendId === friend.id && <div id={`friend-menu-${friend.id}`} className="p4-friend-menu" role="group" aria-label={`${friend.nickname} 的好友管理操作`}><button type="button" onClick={() => { setManagingFriendId(null); void removeFriend(friend); }}>移除好友</button><button type="button" onClick={() => { setManagingFriendId(null); void toggleBlock(friend, false); }}>屏蔽此人</button></div>}</article>)}{!friendsData?.friends.length && <p className="p4-subtle">还没有好友，搜索岛主来认识新伙伴。</p>}<h3 className="p4-subheading">已屏蔽</h3>{friendsData?.blocked.map((player) => <article className="p4-person-row compact" key={player.id}><PlayerAvatar name={player.nickname} avatarId={player.avatarId} size={34} /><div><strong>{player.nickname}</strong><span>@{player.username}</span></div><button type="button" className="p4-small-button" onClick={() => void toggleBlock(player, true)}>解除屏蔽</button></article>)}</section></div></section>}
 
         {tab === 'chat' && <section className="p4-page p4-chat-page"><div className="p4-page-heading"><div><h2>港湾聊天</h2><p>世界、好友与私聊消息实时送达。</p></div></div>
           <div className="p4-chat-layout">
@@ -542,17 +563,17 @@ export function OnlineWorldModal() {
               <button type="button" role="tab" aria-selected={chatTarget.channel === 'friends'} className={chatTarget.channel === 'friends' ? 'active' : ''} onClick={() => selectChatChannel('friends')}>🤝 好友{unread.friendsChat > 0 && <b>{unread.friendsChat}</b>}</button>
               <button type="button" role="tab" aria-selected={chatTarget.channel === 'dm'} className={chatTarget.channel === 'dm' ? 'active' : ''} disabled={!directMessageContacts.length && chatTarget.channel !== 'dm'} onClick={selectDirectMessageChannel}>💬 私聊{unread.dm > 0 && <b>{unread.dm}</b>}</button>
             </div>
-            {chatTarget.channel === 'dm' && <nav className="p4-dm-contact-strip" aria-label="私聊联系人">{directMessageContacts.map((contact) => <button type="button" className={`p4-dm-contact${chatTarget.peerId === contact.peer.id ? ' active' : ''}`} aria-pressed={chatTarget.peerId === contact.peer.id} aria-label={`私聊 ${contact.peer.nickname}${contact.unread > 0 ? `，${contact.unread} 条未读` : ''}`} key={contact.peer.id} onClick={() => selectDirectMessage(contact.peer.id, contact.peer.nickname)}><PlayerAvatar id={contact.peer.nickname} avatarId={contact.peer.avatarId} size={42} /><span>{contact.peer.nickname}</span>{contact.peer.online && <i className="p4-presence-dot" aria-label="在线" />}{contact.unread > 0 && <b>{contact.unread}</b>}</button>)}{!directMessageContacts.length && <span className="p4-subtle">暂无私聊联系人。</span>}</nav>}
+            {chatTarget.channel === 'dm' && <nav className="p4-dm-contact-strip" aria-label="私聊联系人">{directMessageContacts.map((contact) => <button type="button" className={`p4-dm-contact${chatTarget.peerId === contact.peer.id ? ' active' : ''}`} aria-pressed={chatTarget.peerId === contact.peer.id} aria-label={`私聊 ${contact.peer.nickname}${contact.unread > 0 ? `，${contact.unread} 条未读` : ''}`} key={contact.peer.id} onClick={() => selectDirectMessage(contact.peer.id, contact.peer.nickname)}><PlayerAvatar name={contact.peer.nickname} avatarId={contact.peer.avatarId} size={42} /><span>{contact.peer.nickname}</span>{contact.peer.online && <i className="p4-presence-dot" aria-label="在线" />}{contact.unread > 0 && <b>{contact.unread}</b>}</button>)}{!directMessageContacts.length && <span className="p4-subtle">暂无私聊联系人。</span>}</nav>}
             <aside className="p4-conversation-list" aria-label="聊天会话">
               <div className="p4-chat-channel-cards" role="tablist" aria-label="公开频道">
                 <button type="button" role="tab" aria-selected={chatTarget.channel === 'world'} className={chatTarget.channel === 'world' ? 'active' : ''} onClick={() => selectChatChannel('world')}><span className="p4-channel-icon">🌍</span><span><strong>世界频道</strong><small>所有岛主都能参与</small></span>{conversations?.unread.world ? <b>{conversations.unread.world}</b> : null}</button>
                 <button type="button" role="tab" aria-selected={chatTarget.channel === 'friends'} className={chatTarget.channel === 'friends' ? 'active' : ''} onClick={() => selectChatChannel('friends')}><span className="p4-channel-icon">🤝</span><span><strong>好友频道</strong><small>与所有双向好友交谈</small></span>{unread.friendsChat > 0 && <b>{unread.friendsChat}</b>}</button>
               </div>
-              <h3>私聊会话</h3>{directMessageContacts.map((contact) => <button type="button" className={`p4-conversation-contact${chatTarget.channel === 'dm' && chatTarget.peerId === contact.peer.id ? ' active' : ''}`} key={contact.peer.id} onClick={() => selectDirectMessage(contact.peer.id, contact.peer.nickname)}><PlayerAvatar id={contact.peer.nickname} avatarId={contact.peer.avatarId} size={36} /><span><strong>{contact.peer.nickname}</strong><small>{contact.lastMessage?.content ?? '开始一段私聊'}</small></span>{contact.peer.online && <i className="p4-presence-dot" />}{contact.unread > 0 && <b>{contact.unread}</b>}</button>)}{!directMessageContacts.length && <p className="p4-subtle">添加好友后即可开始私聊。</p>}
+              <h3>私聊会话</h3>{directMessageContacts.map((contact) => <button type="button" className={`p4-conversation-contact${chatTarget.channel === 'dm' && chatTarget.peerId === contact.peer.id ? ' active' : ''}`} key={contact.peer.id} onClick={() => selectDirectMessage(contact.peer.id, contact.peer.nickname)}><PlayerAvatar name={contact.peer.nickname} avatarId={contact.peer.avatarId} size={36} /><span><strong>{contact.peer.nickname}</strong><small>{contact.lastMessage?.content ?? '开始一段私聊'}</small></span>{contact.peer.online && <i className="p4-presence-dot" />}{contact.unread > 0 && <b>{contact.unread}</b>}</button>)}{!directMessageContacts.length && <p className="p4-subtle">添加好友后即可开始私聊。</p>}
             </aside><div className="p4-chat-room"><header><span><strong>{selectedChatLabel}</strong><small>{chatTarget.channel === 'world' ? '全服联机玩家' : chatTarget.channel === 'friends' ? '仅自己与双向好友可见' : '仅会话双方可见'}</small></span>{chatTarget.channel !== 'dm' && <span className="p4-live-label"><i />实时</span>}</header>
             <div className="p4-message-list" ref={messageListRef} aria-live="polite">{hasMoreMessages && <button type="button" className="p4-load-history" disabled={loadingOlder} onClick={() => void loadOlderMessages()}>{loadingOlder ? '正在加载历史…' : '↑ 加载更早消息'}</button>}
               {messages.map((message) => <article className={'p4-message ' + (message.senderId === identity.id ? 'mine' : '')} key={message.id}>
-                <button type="button" className="p4-message-avatar-button" aria-label={`查看 ${message.senderNickname} 的社交操作`} disabled={message.senderId === identity.id} onClick={() => setMessageMenu((current) => current?.id === message.senderId ? null : { id: message.senderId, nickname: message.senderNickname, avatarId: message.senderAvatar })}><PlayerAvatar id={message.senderNickname} avatarId={message.senderAvatar} size={32} /></button>
+                <button type="button" className="p4-message-avatar-button" aria-label={`查看 ${message.senderNickname} 的社交操作`} disabled={message.senderId === identity.id} onClick={() => setMessageMenu((current) => current?.id === message.senderId ? null : { id: message.senderId, nickname: message.senderNickname, avatarId: message.senderAvatar })}><PlayerAvatar name={message.senderNickname} avatarId={message.senderAvatar} size={32} /></button>
                 <div><div className="p4-message-meta"><button type="button" className="p4-inline-link" disabled={message.senderId === identity.id} onClick={() => setMessageMenu((current) => current?.id === message.senderId ? null : { id: message.senderId, nickname: message.senderNickname, avatarId: message.senderAvatar })}>{message.senderNickname}</button><small>Lv.{message.senderLevel} · {new Date(message.createdAt).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })}</small></div>
                   {messageMenu?.id === message.senderId && message.senderId !== identity.id && <PlayerActions player={messageMenu} identity={identity} onDone={showNotice} onOpenChat={(id) => openChat(id, message.senderNickname)} />}
                   {message.payload?.type === 'listing_card' && <button type="button" className="p4-shared-listing" onClick={() => openSharedListing(message.payload!.listingId, message.payload!.category)}><ItemIconBadge itemId={message.payload.itemId} quantity={message.payload.quantity} size={43} /><span><strong>{displayName(message.payload.itemId)}</strong><small>挂单 #{message.payload.listingId.slice(0, 8)} · ×{message.payload.quantity} · 单价 {number(message.payload.unitPrice)} · 总价 {number(message.payload.totalPrice)} 金</small></span><ShoppingBag size={15} /></button>}

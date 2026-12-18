@@ -13,7 +13,9 @@ import { moderateText } from './moderation';
 import { createSocialModule } from './social';
 import { hashPassword, normalizeCredentials, normalizeLogin, verifyPassword } from './auth';
 import { createDatabasePool, createInitialSave, ensureSchema, transaction, type DbExecutor, type ListingRow, type MailAttachment, type MailRow, type PlayerRow, type SaveRow } from './db';
-import { ApiError, LISTING_TTL_MS, MARKET_ITEMS, MAX_LISTING_QUANTITY, canonicalSave, derivedLevel, gameState, islandMetrics, liquidatedValue, isRecord, parseJsonObject, parseSave, pirateStageAt, readEquipmentBag, readInventory, record, replaceGameState, reportedPiratesDefeated, theoreticalCoinRate, withEquipmentBag, withInventory } from './domain';
+import { ApiError, LISTING_TTL_MS, MARKET_ITEMS, MAX_LISTING_QUANTITY, canonicalSave, derivedLevel, gameState, islandMetrics, liquidatedValue, isRecord, parseJsonObject, parseSave, pirateStageAt, readEquipmentBag, readInventory, readStock, receiveProduce, record, replaceGameState, reportedPiratesDefeated, reserveProduce, theoreticalCoinRate, withEquipmentBag } from './domain';
+import { marketPriceRange } from '../../shared/market';
+import { validateProgress } from './progress';
 
 export interface AppOptions { databaseUrl?: string; pool?: Pool; jwtSecret?: string; now?: () => number; corsOrigins?: string[]; enableRateLimit?: boolean; }
 interface SocketLike { send(value: string): void; close(code?: number, reason?: string): void; terminate(): void; on(event: string, handler: () => void): void; }
@@ -50,12 +52,10 @@ function freshMeadow(): Record<string, unknown> {
 
 function canonicalizeOnlineSave(save: Record<string, unknown>): Record<string, unknown> {
   const state = gameState(save);
-  const inventory = readInventory(save);
-  const premiums = Object.fromEntries(Object.entries(record(state.bondPremiumInventory)).map(([id,value])=>[id, Math.min((inventory[id] ?? 0)*.25, typeof value==='number'&&Number.isFinite(value)?Math.max(0,value):0)]));
   const islands = record(state.islands);
   return replaceGameState(save, {
     ...state,
-    bondPremiumInventory: premiums,
+    ...readStock(save),
     islands: { ...islands, island_meadow: isRecord(islands.island_meadow) ? islands.island_meadow : freshMeadow() },
     equipmentBag: canonicalEquipmentBag(save),
   });
@@ -75,7 +75,7 @@ export function islandState(player: PlayerRow, now: number): ServerIslandState {
 }
 
 function rowToListing(row: ListingRow): MarketListing {
-  const payload = row.item_payload === null ? null : parseJsonObject(row.item_payload, 'equipment');
+  const payload = row.category === 'equipment' && row.item_payload !== null ? parseJsonObject(row.item_payload, 'equipment') : null;
   return { id: row.id, sellerId: row.seller_id, sellerNickname: row.seller_nickname, category: row.category as MarketListing['category'], itemId: row.item_id, itemPayload: payload, quantity: row.quantity, unitPrice: row.unit_price, totalPrice: safeAmount(row.quantity * row.unit_price), status: row.status, createdAt: row.created_at, expiresAt: row.expires_at };
 }
 
@@ -118,21 +118,11 @@ async function updateSaveRow(db: DbExecutor, playerRow: PlayerRow, saveRow: Save
   await db.query("UPDATE player_saves SET save_blob = $1::jsonb, save_version = $2, revision = revision + 1, last_sync_at = $3 WHERE player_id = $4 AND mode = 'online'", [JSON.stringify(canonical), saveRow.save_version, now, playerRow.id]);
 }
 
-function saveAttachment(save: Record<string, unknown>, itemId: string, quantity: number, equipmentUid?: string): Record<string, unknown> {
-  const inventory = readInventory(save); const bag = readEquipmentBag(save);
-  if (MARKET_ITEMS[itemId]?.category === 'equipment') {
-    const nextBag = bag.slice(); for (let count = 0; count < quantity; count += 1) { const index = nextBag.findIndex((item) => equipmentUid ? item.uid === equipmentUid : item.templateId === itemId); if (index < 0) throw new ApiError(409, 'ITEM_UNAVAILABLE', 'equipment is no longer in the online inventory'); nextBag.splice(index, 1); }
-    return withEquipmentBag(save, nextBag);
-  }
-  if ((inventory[itemId] ?? 0) < quantity) throw new ApiError(409, 'ITEM_UNAVAILABLE', 'insufficient online inventory for ' + itemId);
-  inventory[itemId] -= quantity; if (inventory[itemId] === 0) delete inventory[itemId]; return withInventory(save, inventory);
-}
-
 function receiveAttachment(save: Record<string, unknown>, itemId: string, quantity: number, itemPayload: Record<string, unknown> | null): Record<string, unknown> {
   if (MARKET_ITEMS[itemId]?.category === 'equipment') {
     const bag = readEquipmentBag(save); const entries = Array.from({ length: quantity }, () => canonicalEquipmentPayload(itemId, itemPayload, bag)); return withEquipmentBag(save, bag.concat(entries));
   }
-  const inventory = readInventory(save); inventory[itemId] = safeAmount((inventory[itemId] ?? 0) + quantity); return withInventory(save, inventory);
+  return receiveProduce(save, itemId, quantity, itemPayload);
 }
 export async function expireListings(db: DbExecutor, now: number): Promise<Array<{ playerId: string; mailId: string }>> {
   // Call inside transaction(): SKIP LOCKED only protects rows until commit.
@@ -353,9 +343,6 @@ export function createApp(options: AppOptions = {}): FastifyInstance {
         const previous = parseJsonObject(existing.save_blob, 'save'); const incomingState = gameState(incoming);
         const incomingCoins = integer(incomingState.coins ?? account.coins, 'coins');
         const elapsedSeconds = Math.min(1800, Math.max(0, (timestamp - existing.last_sync_at) / 1000));
-        const maxIncrease = Math.ceil(theoreticalCoinRate(previous) * elapsedSeconds + liquidatedValue(previous, incoming) + 2500);
-        const proposedTotal = integer(record(incomingState.stats).totalEarned ?? account.total_earned, 'totalEarned');
-        if (incomingCoins - account.coins > maxIncrease || proposedTotal - account.total_earned > maxIncrease) throw new ApiError(422, 'SAVE_REJECTED', 'earnings exceed the server production allowance', { maxIncrease });
         const xp = integer(incomingState.xp ?? account.xp, 'xp');
         if (xp - account.xp > 2500 + elapsedSeconds * 100) throw new ApiError(422, 'SAVE_REJECTED', 'experience exceeds the server activity allowance');
         const stage = pirateStageAt(Math.max(0, timestamp - account.island_founded_at));
@@ -365,7 +352,15 @@ export function createApp(options: AppOptions = {}): FastifyInstance {
         const bestSurvival = Math.max(account.best_survival_seconds, currentSurvival);
         const maxPlausibleWins = Math.floor(Math.max(0, timestamp - account.created_at) / (4 * 60 * 1000)) + 1;
         const piratesDefeated = Math.max(account.pirates_defeated, Math.min(reportedPiratesDefeated(incoming), maxPlausibleWins));
-        const state = { ...incomingState, playMode: 'online', coins: incomingCoins, stats: { ...record(incomingState.stats), piratesDefeated }, survival: { ...record(incomingState.survival), fallen: fallenAt !== null } };
+        const pirateMedals = (piratesDefeated - account.pirates_defeated) * (stage === 'danger' ? 2 : 1);
+        const progress = validateProgress(previous, incoming, {
+          now: timestamp, lastSyncAt: existing.last_sync_at, oldLevel: account.level, level: derivedLevel(xp), pirateMedals,
+        });
+        const state = { ...progress.state, playMode: 'online', coins: incomingCoins, xp, stats: { ...record(incomingState.stats), piratesDefeated }, survival: { ...record(incomingState.survival), fallen: fallenAt !== null } };
+        const liquidation = liquidatedValue(previous, { state }, existing.last_sync_at, progress.previousSale);
+        const maxIncrease = Math.ceil(theoreticalCoinRate(previous) * elapsedSeconds + liquidation + progress.milestoneCoins + progress.extraChestCoins + 2500);
+        const proposedTotal = integer(record(incomingState.stats).totalEarned ?? account.total_earned, 'totalEarned');
+        if (incomingCoins - account.coins > maxIncrease + progress.refunds || proposedTotal - account.total_earned > maxIncrease) throw new ApiError(422, 'SAVE_REJECTED', 'earnings exceed the server production allowance', { maxIncrease });
         const normalized = canonicalSave({ state }, { coins: incomingCoins, totalEarned: Math.max(account.total_earned, proposedTotal), level: derivedLevel(xp), xp, inventory: readInventory(incoming), islandFoundedAt: account.island_founded_at, currentSurvivalSeconds: currentSurvival, bestSurvivalSeconds: bestSurvival, fallsCount: account.island_falls_count, pirateStage: stage });
         const metrics = islandMetrics(normalized);
         await client.query('UPDATE players SET coins = $1, total_earned = $2, level = $3, xp = $4, islands_owned = $5, max_island_tier = $6, pirates_defeated = $7, best_survival_seconds = $8, island_fallen_at = $9, updated_at = $10 WHERE id = $11', [incomingCoins, Math.max(account.total_earned, proposedTotal), derivedLevel(xp), xp, metrics.islandsOwned, metrics.maxTier, piratesDefeated, bestSurvival, fallenAt, timestamp, playerId]);
@@ -409,19 +404,23 @@ export function createApp(options: AppOptions = {}): FastifyInstance {
       const quantity = integer(body.quantity, 'quantity', 1);
       if (quantity > MAX_LISTING_QUANTITY || category === 'equipment' && quantity !== 1) throw new ApiError(400, 'INVALID_QUANTITY', 'equipment listings must contain exactly one instance');
       const unitPrice = integer(body.unitPrice, 'unitPrice', 1); const base = MARKET_ITEMS[itemId].basePrice;
-      const minPrice = Math.ceil(base * 0.8); const maxPrice = Math.floor(base * 3.5);
+      const { minPrice, maxPrice } = marketPriceRange(base);
       if (unitPrice < minPrice || unitPrice > maxPrice) throw new ApiError(422, 'PRICE_OUT_OF_RANGE', 'unit price must stay within the NPC price rail', { minPrice, maxPrice, basePrice: base });
       safeAmount(quantity * unitPrice);
       const result = await transaction(db, async (client) => {
         const account = await player(client, playerId, true); const saveRow = await playerSave(client, playerId, true); const timestamp = now();
-        const save = parseJsonObject(saveRow.save_blob, 'save'); let payload: Record<string, unknown> | null = null;
+        const save = parseJsonObject(saveRow.save_blob, 'save');
+        let nextSave: Record<string, unknown>; let payload: Record<string, unknown> | null;
         if (category === 'equipment') {
           const requestedUid = isRecord(body.itemPayload) && typeof body.itemPayload.uid === 'string' ? body.itemPayload.uid : null;
-          const owned = readEquipmentBag(save).find((item) => item.templateId === itemId && (!requestedUid || item.uid === requestedUid));
+          const bag = readEquipmentBag(save);
+          const owned = bag.find((item) => item.templateId === itemId && (!requestedUid || item.uid === requestedUid));
           if (!owned || owned.equippedByWorkerId) throw new ApiError(409, 'ITEM_UNAVAILABLE', 'unequip the owned equipment before listing it');
           payload = { ...owned };
+          nextSave = withEquipmentBag(save, bag.filter(item => item !== owned));
+        } else {
+          ({ save: nextSave, payload } = reserveProduce(save, itemId, quantity));
         }
-        const nextSave = saveAttachment(save, itemId, quantity, category === 'equipment' && payload?.uid ? String(payload.uid) : undefined);
         await updateSaveRow(client, account, saveRow, nextSave, timestamp);
         const listingId = randomUUID();
         const created = await client.query<ListingRow>("INSERT INTO market_listings (id, seller_id, seller_nickname, category, item_id, item_payload, quantity, unit_price, status, created_at, expires_at) VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7, $8, 'active', $9, $10) RETURNING *", [listingId, playerId, account.nickname, category, itemId, payload ? JSON.stringify(payload) : null, quantity, unitPrice, timestamp, safeAmount(timestamp + LISTING_TTL_MS)]);
@@ -469,7 +468,8 @@ export function createApp(options: AppOptions = {}): FastifyInstance {
         if (updated.rowCount !== 1) throw new ApiError(409, 'LISTING_UNAVAILABLE', 'listing was already purchased or expired');
         const afterBuyer = { ...buyer, coins: buyer.coins - gross };
         const rawBuyerSave = parseJsonObject(saveRow.save_blob, 'save');
-        const buyerSave = receiveAttachment(replaceGameState(rawBuyerSave, { ...gameState(rawBuyerSave), coins: afterBuyer.coins }), listing.item_id, listing.quantity, listing.item_payload === null ? null : parseJsonObject(listing.item_payload, 'equipment'));
+        const equipment = listing.category === 'equipment' && listing.item_payload !== null ? parseJsonObject(listing.item_payload, 'equipment') : null;
+        const buyerSave = receiveAttachment(replaceGameState(rawBuyerSave, { ...gameState(rawBuyerSave), coins: afterBuyer.coins }), listing.item_id, listing.quantity, equipment);
         await updateSaveRow(client, afterBuyer, saveRow, buyerSave, timestamp);
         const mailId = randomUUID();
         await client.query("INSERT INTO player_mail (id, player_id, kind, title, coins, items_json, claimed, created_at) VALUES ($1, $2, 'sale_payout', $3, $4, '[]'::jsonb, FALSE, $5)", [mailId, listing.seller_id, '市场售出：' + listing.item_id, net, timestamp]);

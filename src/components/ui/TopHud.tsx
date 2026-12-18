@@ -6,6 +6,7 @@ import { BUILD_CONFIG, ISLAND_CONFIG, LEVEL_XP } from '../../config/gameConfig';
 import { useGameStore } from '../../store/useGameStore';
 import { islandCapacity } from '../../engine/progression';
 import { syncOnlineSave } from '../../engine/onlineApi';
+import { orderProgress } from './HarborOrders';
 import { ResetModal } from './ResetModal';
 import { buildItems, clamp, islandIds, number, PixelImage, useMediaQuery, useNow } from './uiShared';
 
@@ -33,6 +34,7 @@ export function TopHud() {
   const level = useGameStore((state) => state.level);
   const xp = useGameStore((state) => state.xp);
   const inventory = useGameStore((state) => state.inventory);
+  const dailyOrders = useGameStore((state) => state.dailyOrders);
   const animals = useGameStore((state) => state.animals);
   const activeIslandId = useGameStore((state) => state.activeIslandId);
   const islandState = useGameStore((state) => state.islands[state.activeIslandId]);
@@ -44,6 +46,7 @@ export function TopHud() {
   const onlineUnread = useGameStore((state) => state.onlineUnread);
   const marketIdentity = useGameStore((state) => state.marketIdentity);
   const market = useGameStore((state) => state.marketBonus);
+  const clockOffset = useGameStore((state) => state.serverClockOffsetMs);
   const setModal = useGameStore((state) => state.setModal);
   const harvestAll = useGameStore((state) => state.harvestAll);
   const setSoundEnabled = useGameStore((state) => state.setSoundEnabled);
@@ -55,6 +58,9 @@ export function TopHud() {
   const unlocks = [...buildItems.filter((key) => BUILD_CONFIG[key].level === level + 1).map((key) => BUILD_CONFIG[key].name), ...islandIds.filter((id) => ISLAND_CONFIG[id].level === level + 1).map((id) => ISLAND_CONFIG[id].name)];
   const ready = useGameStore((state)=>state.animals.reduce((sum, animal) => sum + animal.readyProduceCount, 0) + Object.values(state.islands).reduce((sum,island)=>sum+Object.values(island.orchardPlots).reduce((n,plot)=>n+plot.readyFruits,0)+island.manureDrops.reduce((n,drop)=>n+manureAmount(drop),0),0));
   const tradeCount = Object.values(inventory).reduce((sum, count) => sum + count, 0) + animals.filter((animal) => animal.isAdult).length;
+  const { readyCount, bonusReady, hint } = orderProgress(dailyOrders, inventory);
+  const hot = market.expiresAt > now + (playMode === 'online' ? clockOffset : 0);
+  const tradeHint = '收购商船，可售产物及成年牲畜 ' + tradeCount + (hot ? '，热销 ' + market.multiplier + ' 倍' : '') + '，' + hint;
   const island = ISLAND_CONFIG[activeIslandId];
   const count = animals.filter((animal) => animal.islandId === activeIslandId).length;
   useEffect(() => {
@@ -96,8 +102,9 @@ export function TopHud() {
         </div>
       </div>
       <nav className="hud-right" aria-label="系统操作" style={narrow ? { position: 'static', width: '100%', justifyContent: 'space-between', flexWrap: 'wrap' } : { flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-        <button type="button" className="hud-action trade" aria-label={'收购商船，可售产物及成年牛羊 ' + tradeCount + (market.expiresAt > now ? '，热销 ' + market.multiplier + ' 倍' : '')} title="收购商船" onClick={() => setModal('merchant')}>
-          <PixelImage src={ASSETS.props.ship} className="ship-mini" /><span>商船</span>{market.expiresAt > now && <span className="market-tag">×{market.multiplier}</span>}{tradeCount > 0 && <span className="count-badge">{tradeCount > 99 ? '99+' : tradeCount}</span>}
+        <button type="button" className="hud-action trade" aria-label={tradeHint} title={tradeHint} onClick={() => setModal('merchant')}>
+          <PixelImage src={ASSETS.props.ship} className="ship-mini" /><span>商船</span>{hot && <span className="market-tag">×{market.multiplier}</span>}{tradeCount > 0 && <span className="count-badge">{tradeCount > 99 ? '99+' : tradeCount}</span>}
+          {(readyCount > 0 || bonusReady) && <i className="order-dot" aria-hidden="true" />}
         </button>
         <button type="button" className="hud-action" aria-label="海图与切换岛屿" title="海图与切岛" onClick={() => setModal('map')}><PixelImage src={ASSETS.icons.map} />{!narrow && ' 海图'}</button>
         <button type="button" className="hud-action" aria-label="经营中心" title="经营中心：仓库、畜牧、果园、人员、岛屿、海盗与设置" onClick={() => { const state = useGameStore.getState(); state.openPhase2Panel('animals'); state.setModal('phase2'); }}><Settings2 size={18} aria-hidden="true" />{!narrow && ' 经营'}</button>

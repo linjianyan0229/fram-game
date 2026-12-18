@@ -10,12 +10,13 @@
     "alphaTest": 0.5,
     "spriteFacingDefault": "MultiViewSprite prefers 16-dir atlas_16dir.png (9 semicircle angles + flipX) & atlas_states.png, falling back to 4x3 or static sprites"
   },
-  "totalProcessedAssets": 179,
+  "totalProcessedAssets": 189,
   "batchCounts": {
     "batch1": 25,
     "batch2": 63,
     "batch3": 57,
-    "batch4": 34
+    "batch4": 34,
+    "batch5a": 10
   },
   "assets": [
     {
@@ -3583,6 +3584,206 @@
       "worldScale": 2.35,
       "spriteTo3DMode": "multiview-16dir",
       "usage": "Pirate captain boss — 4x1 state pose atlas: [attack, loot, hit, defeat]"
+    },
+    {
+      "id": "icon_medal",
+      "category": "icon",
+      "path": "/assets/icons/icon_medal.png",
+      "sourceRaw": "/assets/raw/flow_batch5a_icons.jpg",
+      "usage": "Harbor defense medal currency icon for Medal Shop & pirate rewards",
+      "recommendedWorldScale": null,
+      "width": 256,
+      "height": 256,
+      "contentBox": {
+        "x": 67,
+        "y": 16,
+        "w": 121,
+        "h": 224
+      },
+      "anchor": "center",
+      "bottomPaddingPx": null,
+      "batch": 5,
+      "spriteTo3DMode": "none"
+    },
+    {
+      "id": "icon_order_board",
+      "category": "icon",
+      "path": "/assets/icons/icon_order_board.png",
+      "sourceRaw": "/assets/raw/flow_batch5a_icons.jpg",
+      "usage": "Daily harbor orders notice board tab & banner icon",
+      "recommendedWorldScale": null,
+      "width": 256,
+      "height": 256,
+      "contentBox": {
+        "x": 16,
+        "y": 25,
+        "w": 224,
+        "h": 205
+      },
+      "anchor": "center",
+      "bottomPaddingPx": null,
+      "batch": 5,
+      "spriteTo3DMode": "none"
+    },
+    {
+      "id": "icon_daily_chest",
+      "category": "icon",
+      "path": "/assets/icons/icon_daily_chest.png",
+      "sourceRaw": "/assets/raw/flow_batch5a_icons.jpg",
+      "usage": "Daily 3/3 harbor orders completion bonus treasure chest icon",
+      "recommendedWorldScale": null,
+      "width": 256,
+      "height": 256,
+      "contentBox": {
+        "x": 17,
+        "y": 16,
+        "w": 221,
+        "h": 224
+      },
+      "anchor": "center",
+      "bottomPaddingPx": null,
+      "batch": 5,
+      "spriteTo3DMode": "none"
+    },
+    {
+      "id": "icon_promote_scroll",
+      "category": "icon",
+      "path": "/assets/icons/icon_promote_scroll.png",
+      "sourceRaw": "/assets/raw/flow_batch5a_icons.jpg",
+      "usage": "Worker rarity promotion scroll consumable icon (Medal Shop)",
+      "recommendedWorldScale": null,
+      "width": 256,
+      "height": 256,
+      "contentBox": {
+        "x": 17,
+        "y": 16,
+        "w": 221,
+        "h": 224
+      },
+      "anchor": "center",
+      "bottomPaddingPx": null,
+      "batch": 5,
+      "spriteTo3DMode": "none"
+    },
+    {
+      "id": "icon_golden_feed",
+      "category": "icon",
+      "path": "/assets/icons/icon_golden_feed.png",
+      "sourceRaw": "/assets/raw/flow_batch5a_icons.jpg",
+      "usage": "Starlight golden animal feed sack consumable icon (Medal Shop)",
+      "recommendedWorldScale": null,
+      "width": 256,
+      "height": 256,
+      "contentBox": {
+        "x": 23,
+        "y": 16,
+        "w": 210,
+        "h": 224
+      },
+      "anchor": "center",
+      "bottomPaddingPx": null,
+      "batch": 5,
+      "spriteTo3DMode": "none"
+    },
+    {
+      "id": "icon_hearth_rune",
+      "category": "icon",
+      "path": "/assets/icons/icon_hearth_rune.png",
+      "sourceRaw": "/assets/raw/flow_batch5a_icons.jpg",
+      "usage": "Island hearth blessing rune permanent perk icon (Medal Shop)",
+      "recommendedWorldScale": null,
+      "width": 256,
+      "height": 256,
+      "contentBox": {
+        "x": 35,
+        "y": 16,
+        "w": 185,
+        "h": 224
+      },
+      "anchor": "center",
+      "bottomPaddingPx": null,
+      "batch": 5,
+      "spriteTo3DMode": "none"
+    },
+    {
+      "id": "icon_lighthouse_mini",
+      "category": "icon",
+      "path": "/assets/icons/icon_lighthouse_mini.png",
+      "sourceRaw": "/assets/raw/flow_batch5a_icons.jpg",
+      "usage": "Miniature coastal lighthouse build & blueprint icon (Medal Shop)",
+      "recommendedWorldScale": null,
+      "width": 256,
+      "height": 256,
+      "contentBox": {
+        "x": 68,
+        "y": 16,
+        "w": 120,
+        "h": 224
+      },
+      "anchor": "center",
+      "bottomPaddingPx": null,
+      "batch": 5,
+      "spriteTo3DMode": "none"
+    },
+    {
+      "id": "icon_golden_gate",
+      "category": "icon",
+      "path": "/assets/icons/icon_golden_gate.png",
+      "sourceRaw": "/assets/raw/flow_batch5a_icons.jpg",
+      "usage": "Gilded honor fence gate build & blueprint icon (Medal Shop)",
+      "recommendedWorldScale": null,
+      "width": 256,
+      "height": 256,
+      "contentBox": {
+        "x": 16,
+        "y": 49,
+        "w": 224,
+        "h": 158
+      },
+      "anchor": "center",
+      "bottomPaddingPx": null,
+      "batch": 5,
+      "spriteTo3DMode": "none"
+    },
+    {
+      "id": "prop_lighthouse_mini",
+      "category": "prop",
+      "path": "/assets/sprites/props/prop_lighthouse_mini.png",
+      "sourceRaw": "/assets/raw/flow_batch5a_props.jpg",
+      "usage": "Medal Shop exclusive miniature coastal stone lighthouse prop (+50% animal mood recovery within 2 tiles)",
+      "recommendedWorldScale": 2.3,
+      "width": 384,
+      "height": 384,
+      "contentBox": {
+        "x": 124,
+        "y": 10,
+        "w": 135,
+        "h": 364
+      },
+      "anchor": "bottom-center",
+      "bottomPaddingPx": 10,
+      "batch": 5,
+      "spriteTo3DMode": "sculpt-rounded"
+    },
+    {
+      "id": "prop_golden_gate",
+      "category": "prop",
+      "path": "/assets/sprites/props/prop_golden_gate.png",
+      "sourceRaw": "/assets/raw/flow_batch5a_props.jpg",
+      "usage": "Medal Shop exclusive gilded honor fence gate prop (worker passable, +10% enclosed animal production)",
+      "recommendedWorldScale": 1.35,
+      "width": 256,
+      "height": 256,
+      "contentBox": {
+        "x": 8,
+        "y": 17,
+        "w": 240,
+        "h": 231
+      },
+      "anchor": "bottom-center",
+      "bottomPaddingPx": 8,
+      "batch": 5,
+      "spriteTo3DMode": "sculpt-rounded"
     }
   ]
 }

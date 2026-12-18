@@ -144,6 +144,89 @@ def remove_chroma_magenta(rgba: np.ndarray) -> np.ndarray:
     return arr
 
 
+def remove_chroma_white(
+    rgba: np.ndarray,
+    remove_interior_holes: bool = True,
+    ext_min: int = 228,
+    ext_sat: int = 26,
+) -> np.ndarray:
+    """Remove solid #FFFFFF background via border flood-fill + pure-white enclosed holes."""
+    arr = rgba.copy()
+    h, w, _ = arr.shape
+    r = arr[:, :, 0].astype(np.int16)
+    g = arr[:, :, 1].astype(np.int16)
+    b = arr[:, :, 2].astype(np.int16)
+    min_rgb = np.minimum(np.minimum(r, g), b)
+    max_rgb = np.maximum(np.maximum(r, g), b)
+    sat = max_rgb - min_rgb
+
+    # Pass 1: Border flood-fill on near-white background (catches soft glow halos too)
+    candidate_ext = (min_rgb >= ext_min) & (sat <= ext_sat)
+    visited = np.zeros((h, w), dtype=bool)
+    q: deque[tuple[int, int]] = deque()
+
+    for x in range(w):
+        if candidate_ext[0, x]:
+            visited[0, x] = True
+            q.append((0, x))
+        if candidate_ext[h - 1, x]:
+            visited[h - 1, x] = True
+            q.append((h - 1, x))
+    for y in range(h):
+        if candidate_ext[y, 0] and not visited[y, 0]:
+            visited[y, 0] = True
+            q.append((y, 0))
+        if candidate_ext[y, w - 1] and not visited[y, w - 1]:
+            visited[y, w - 1] = True
+            q.append((y, w - 1))
+
+    while q:
+        cy, cx = q.popleft()
+        for ny, nx in ((cy - 1, cx), (cy + 1, cx), (cy, cx - 1), (cy, cx + 1)):
+            if 0 <= ny < h and 0 <= nx < w and not visited[ny, nx] and candidate_ext[ny, nx]:
+                visited[ny, nx] = True
+                q.append((ny, nx))
+
+    bg = visited.copy()
+
+    # Pass 2: Enclosed pure-white background holes (e.g. inside fence rails, scrollwork, medal loop)
+    if remove_interior_holes:
+        pure_seeds = (~bg) & (min_rgb >= 246) & (sat <= 8)
+        hole_candidate = (~bg) & (min_rgb >= 232) & (sat <= 18)
+        ys, xs = np.where(pure_seeds)
+        hq: deque[tuple[int, int]] = deque()
+        for y0, x0 in zip(ys.tolist(), xs.tolist()):
+            if not bg[y0, x0]:
+                bg[y0, x0] = True
+                hq.append((y0, x0))
+        while hq:
+            cy, cx = hq.popleft()
+            for ny, nx in ((cy - 1, cx), (cy + 1, cx), (cy, cx - 1), (cy, cx + 1)):
+                if 0 <= ny < h and 0 <= nx < w and not bg[ny, nx] and hole_candidate[ny, nx]:
+                    bg[ny, nx] = True
+                    hq.append((ny, nx))
+
+    arr[bg, 3] = 0
+
+    # Pass 3: Iterative edge white-fringe cleanup (removes 1-2px JPEG white halo)
+    for _ in range(2):
+        opaque = arr[:, :, 3] > 0
+        trans = ~opaque
+        near_trans = np.zeros_like(trans)
+        near_trans[1:, :] |= trans[:-1, :]
+        near_trans[:-1, :] |= trans[1:, :]
+        near_trans[:, 1:] |= trans[:, :-1]
+        near_trans[:, :-1] |= trans[:, 1:]
+
+        fringe = opaque & near_trans & (min_rgb >= max(175, ext_min - 18)) & (sat <= ext_sat + 8)
+        if not np.any(fringe):
+            break
+        arr[fringe, 3] = 0
+
+    arr[arr[:, :, 3] == 0, :3] = 0
+    return arr
+
+
 def remove_small_specks(rgba: np.ndarray, min_pixels: int = 80) -> np.ndarray:
     """Remove tiny disconnected JPEG noise islands so bounding boxes stay tight."""
     arr = rgba.copy()
@@ -239,15 +322,18 @@ def process_grid_sheet(
     raw_filename: str,
     cols: int,
     rows: int,
-    chroma: Literal["green", "magenta"],
+    chroma: Literal["green", "magenta", "white"],
     cell_specs: list[dict],
     shared_scale: bool = False,
+    min_speck_pixels: int = 80,
 ) -> list[dict]:
     """Slice a grid sheet using smart empty-valley detection, remove chroma, and export PNGs."""
     img = Image.open(RAW_DIR / raw_filename).convert("RGBA")
     full_arr = np.array(img)
     if chroma == "green":
         full_keyed = remove_chroma_green(full_arr)
+    elif chroma == "white":
+        full_keyed = remove_chroma_white(full_arr)
     else:
         full_keyed = remove_chroma_magenta(full_arr)
 
@@ -262,7 +348,16 @@ def process_grid_sheet(
         x0, x1 = col_splits[c], col_splits[c + 1]
         y0, y1 = row_splits[r], row_splits[r + 1]
 
-        keyed = remove_small_specks(full_keyed[y0:y1, x0:x1], min_pixels=80)
+        if chroma == "white" and ("white_min" in spec or "white_sat" in spec or "remove_interior_holes" in spec):
+            cell_keyed = remove_chroma_white(
+                full_arr[y0:y1, x0:x1],
+                remove_interior_holes=spec.get("remove_interior_holes", True),
+                ext_min=spec.get("white_min", 228),
+                ext_sat=spec.get("white_sat", 26),
+            )
+        else:
+            cell_keyed = full_keyed[y0:y1, x0:x1]
+        keyed = remove_small_specks(cell_keyed, min_pixels=min_speck_pixels)
         bx0, by0, bx1, by1 = get_alpha_bbox(keyed)
         cropped = Image.fromarray(keyed[by0:by1, bx0:bx1], mode="RGBA")
         cleaned_cells.append((spec, cropped, (bx1 - bx0, by1 - by0)))
@@ -654,6 +749,53 @@ def process_batch4() -> list[dict]:
     build_preview_contact_sheet([a for a in batch4_assets if a.get("atlasType") == "16dir"], ROOT / "docs" / "ASSET_PREVIEW_BATCH4_16DIR.png", cols=4)
     build_preview_contact_sheet([a for a in batch4_assets if a.get("atlasType") == "states"], ROOT / "docs" / "ASSET_PREVIEW_BATCH4_STATES.png", cols=2, tile_w=520, tile_h=150)
     return batch4_assets
+
+
+def process_batch5a() -> list[dict]:
+    """Process Batch 5A (v5.0): 8 UI icons (daily orders & medal shop) + 2 exclusive props."""
+    print("\n--- Batch 5A (v5.0: 8 Daily Order & Medal Shop Icons + 2 Exclusive Building Props) ---\n")
+    batch5a_assets: list[dict] = []
+
+    batch5a_assets.extend(
+        process_grid_sheet(
+            "flow_batch5a_icons.jpg",
+            cols=4,
+            rows=2,
+            chroma="white",
+            min_speck_pixels=25,
+            cell_specs=[
+                {"id": "icon_medal", "col": 0, "row": 0, "size": 256, "pad": 16, "align": "center", "category": "icon", "out": "icons/icon_medal.png", "usage": "Harbor defense medal currency icon for Medal Shop & pirate rewards"},
+                {"id": "icon_order_board", "col": 1, "row": 0, "size": 256, "pad": 16, "align": "center", "category": "icon", "out": "icons/icon_order_board.png", "usage": "Daily harbor orders notice board tab & banner icon"},
+                {"id": "icon_daily_chest", "col": 2, "row": 0, "size": 256, "pad": 16, "align": "center", "category": "icon", "out": "icons/icon_daily_chest.png", "usage": "Daily 3/3 harbor orders completion bonus treasure chest icon"},
+                {"id": "icon_promote_scroll", "col": 3, "row": 0, "size": 256, "pad": 16, "align": "center", "category": "icon", "out": "icons/icon_promote_scroll.png", "usage": "Worker rarity promotion scroll consumable icon (Medal Shop)"},
+                {"id": "icon_golden_feed", "col": 0, "row": 1, "size": 256, "pad": 16, "align": "center", "category": "icon", "out": "icons/icon_golden_feed.png", "usage": "Starlight golden animal feed sack consumable icon (Medal Shop)"},
+                {"id": "icon_hearth_rune", "col": 1, "row": 1, "size": 256, "pad": 16, "align": "center", "category": "icon", "out": "icons/icon_hearth_rune.png", "white_min": 195, "white_sat": 68, "remove_interior_holes": False, "usage": "Island hearth blessing rune permanent perk icon (Medal Shop)"},
+                {"id": "icon_lighthouse_mini", "col": 2, "row": 1, "size": 256, "pad": 16, "align": "center", "category": "icon", "out": "icons/icon_lighthouse_mini.png", "usage": "Miniature coastal lighthouse build & blueprint icon (Medal Shop)"},
+                {"id": "icon_golden_gate", "col": 3, "row": 1, "size": 256, "pad": 16, "align": "center", "category": "icon", "out": "icons/icon_golden_gate.png", "usage": "Gilded honor fence gate build & blueprint icon (Medal Shop)"},
+            ],
+        )
+    )
+
+    batch5a_assets.extend(
+        process_grid_sheet(
+            "flow_batch5a_props.jpg",
+            cols=2,
+            rows=1,
+            chroma="white",
+            min_speck_pixels=50,
+            cell_specs=[
+                {"id": "prop_lighthouse_mini", "col": 0, "row": 0, "size": 384, "pad": 10, "align": "bottom", "category": "prop", "out": "sprites/props/prop_lighthouse_mini.png", "worldScale": 2.3, "usage": "Medal Shop exclusive miniature coastal stone lighthouse prop (+50% animal mood recovery within 2 tiles)"},
+                {"id": "prop_golden_gate", "col": 1, "row": 0, "size": 256, "pad": 8, "align": "bottom", "category": "prop", "out": "sprites/props/prop_golden_gate.png", "worldScale": 1.35, "usage": "Medal Shop exclusive gilded honor fence gate prop (worker passable, +10% enclosed animal production)"},
+            ],
+        )
+    )
+
+    for item in batch5a_assets:
+        item["batch"] = 5
+        item["spriteTo3DMode"] = "none" if item["category"] == "icon" else "sculpt-rounded"
+
+    build_preview_contact_sheet(batch5a_assets, ROOT / "docs" / "ASSET_PREVIEW_BATCH5A.png", cols=5)
+    return batch5a_assets
 
 
 def build_preview_contact_sheet(entries: list[dict], out_path: Path, cols: int = 6, tile_w: int = 220, tile_h: int | None = None) -> None:
@@ -1143,5 +1285,14 @@ if __name__ == "__main__":
         manifest["threeJsRenderingHints"]["spriteFacingDefault"] = "MultiViewSprite prefers 16-dir atlas_16dir.png (9 semicircle angles + flipX) & atlas_states.png, falling back to 4x3 or static sprites"
         MANIFEST_PATH.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         print(f"\nManifest updated (--batch4-only): {manifest['totalProcessedAssets']} total assets (+{len(batch4_assets)} Batch 4)")
+    elif "--batch5a-only" in sys.argv:
+        manifest = json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
+        batch5a_assets = process_batch5a()
+        b5_ids = {item["id"] for item in batch5a_assets}
+        manifest["assets"] = [item for item in manifest["assets"] if item.get("batch") != 5 and item["id"] not in b5_ids] + batch5a_assets
+        manifest["totalProcessedAssets"] = len(manifest["assets"])
+        manifest["batchCounts"]["batch5a"] = len(batch5a_assets)
+        MANIFEST_PATH.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        print(f"\nManifest updated (--batch5a-only): {manifest['totalProcessedAssets']} total assets (+{len(batch5a_assets)} Batch 5A)")
     else:
         main()

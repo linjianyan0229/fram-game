@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-12T07:35:10.393Z",
+  "generatedAt": "2026-12-18T07:12:00.492Z",
   "assetDirectory": "public/assets",
-  "assetCount": 222,
-  "manifestAssetCount": 179,
+  "assetCount": 234,
+  "manifestAssetCount": 189,
   "files": [
     {
       "path": "icons/equip_captain_hat.png",
@@ -91,6 +91,11 @@
       "sha256": "ce68f49b5163dab74a063afbba1ca519cbce8b389e196cf8186ad1192e3c6c98"
     },
     {
+      "path": "icons/icon_daily_chest.png",
+      "bytes": 97583,
+      "sha256": "ae44b1af07f180671792561ac74517c0139bb56d3712370c9c48495f4813cb29"
+    },
+    {
       "path": "icons/icon_dewdrop.png",
       "bytes": 10513,
       "sha256": "1a5a9f0d70b83ac68667fb96d19f55b287156a1d4b76eeb403e7e5940031b4d3"
@@ -121,6 +126,16 @@
       "sha256": "c7fe6b30a864d66d8a11f8860677f4fec263307b2421b1b559c5ea3dd766f8ff"
     },
     {
+      "path": "icons/icon_golden_feed.png",
+      "bytes": 71877,
+      "sha256": "f8bd60e2acbf913d12a1459c63290569e816b6b0cc0fa398950b128f65b42327"
+    },
+    {
+      "path": "icons/icon_golden_gate.png",
+      "bytes": 54968,
+      "sha256": "e14b984abbc913a449b14e90ee03d0f39f047e79728035948112959db506797f"
+    },
+    {
       "path": "icons/icon_harbor_chat.png",
       "bytes": 19160,
       "sha256": "173fb9c7e94ea19177889c532625b883e32562e4ba99aa130d5e1ca406408689"
@@ -136,14 +151,29 @@
       "sha256": "bb58769d60f987ad99b1a77fd9bc1b297ab9aa42724dde12a063d0f17ee93a2a"
     },
     {
+      "path": "icons/icon_hearth_rune.png",
+      "bytes": 71121,
+      "sha256": "22b04ee66e8dbf64d515515954e2432d231dbd81a0d23eb941d1db9564bc7aa7"
+    },
+    {
       "path": "icons/icon_hourglass.png",
       "bytes": 14913,
       "sha256": "893e15e015ee332ba0ac78adfc5136d30f098287751a22cdb893cd6155e99037"
     },
     {
+      "path": "icons/icon_lighthouse_mini.png",
+      "bytes": 38477,
+      "sha256": "ab4f51fa73e3dbcb4e319a665e16c9fc2e74adfad628e87bb4903f978af5d0d4"
+    },
+    {
       "path": "icons/icon_map.png",
       "bytes": 10902,
       "sha256": "c7507bbf31bed6d053cbe2d9544cd0b925ea401d8e49df7d68669d36577a369f"
+    },
+    {
+      "path": "icons/icon_medal.png",
+      "bytes": 48087,
+      "sha256": "8235d2f9c3da488bf940df38f0083ae91aa7ae5e2d779502239df3d0115f2c3e"
     },
     {
       "path": "icons/icon_milk.png",
@@ -171,9 +201,19 @@
       "sha256": "ef2997f4dc612cbb3159c13e2b90eba8e6b46e99981ec8bfcb5f613aa172dbcb"
     },
     {
+      "path": "icons/icon_order_board.png",
+      "bytes": 70963,
+      "sha256": "f0ec7613e4dce390dbbf9b97a019cd7394b8ae95f83ab2cabfffb3ad231124ae"
+    },
+    {
       "path": "icons/icon_peach.png",
       "bytes": 12220,
       "sha256": "f901697da0f15ef3db1d842c9837265fa0a3d6ed3ac5f900a5f2c357b3d3b243"
+    },
+    {
+      "path": "icons/icon_promote_scroll.png",
+      "bytes": 54326,
+      "sha256": "d3102dede6746d8e1619f15199777095bee77bb2fa7df1c71025deb950115b85"
     },
     {
       "path": "icons/icon_repair_hammer.png",
@@ -234,6 +274,16 @@
       "path": "raw/anim_sheep_multiview.jpg",
       "bytes": 1561941,
       "sha256": "468576abbb2acd90b5815de3d7199665627b1077cbb532438bae23b9125feeca"
+    },
+    {
+      "path": "raw/flow_batch5a_icons.jpg",
+      "bytes": 1420118,
+      "sha256": "7394bd6ab0de7640609959f2b4a13aca1d3df340b13cf4b002b91f1915f381ce"
+    },
+    {
+      "path": "raw/flow_batch5a_props.jpg",
+      "bytes": 1272493,
+      "sha256": "58d7d3199d029a2767e07ce7967c33d22155e7e5f02a42923a435e2745c074d4"
     },
     {
       "path": "raw/icons_equip_gate_4x3.jpg",
@@ -1026,6 +1076,16 @@
       "sha256": "f48591d66d07b704e928125370cb6e7e36ea3542fa8e4ad4a67b812e7c1d3efa"
     },
     {
+      "path": "sprites/props/prop_golden_gate.png",
+      "bytes": 64372,
+      "sha256": "da7c5c3c85d40c043440f4b3379904aa232c618b3331bfbc076b9b451c92fc2e"
+    },
+    {
+      "path": "sprites/props/prop_lighthouse_mini.png",
+      "bytes": 91639,
+      "sha256": "e1d5a3d0ca1a83203c0600413a4f0041abce44ae6f652773d607df8d5c0452ef"
+    },
+    {
       "path": "sprites/props/rock_mossy.png",
       "bytes": 50829,
       "sha256": "992a61cb2cc2cf7b2fc2b9d3f68f64e03066be6d5d66550fb5d3f1e729028933"
@@ -1220,6 +1280,12 @@
       "height": 128
     },
     {
+      "id": "icon_daily_chest",
+      "path": "/assets/icons/icon_daily_chest.png",
+      "width": 256,
+      "height": 256
+    },
+    {
       "id": "icon_dewdrop",
       "path": "/assets/icons/icon_dewdrop.png",
       "width": 128,
@@ -1256,6 +1322,18 @@
       "height": 128
     },
     {
+      "id": "icon_golden_feed",
+      "path": "/assets/icons/icon_golden_feed.png",
+      "width": 256,
+      "height": 256
+    },
+    {
+      "id": "icon_golden_gate",
+      "path": "/assets/icons/icon_golden_gate.png",
+      "width": 256,
+      "height": 256
+    },
+    {
       "id": "icon_harbor_chat",
       "path": "/assets/icons/icon_harbor_chat.png",
       "width": 128,
@@ -1274,16 +1352,34 @@
       "height": 128
     },
     {
+      "id": "icon_hearth_rune",
+      "path": "/assets/icons/icon_hearth_rune.png",
+      "width": 256,
+      "height": 256
+    },
+    {
       "id": "icon_hourglass",
       "path": "/assets/icons/icon_hourglass.png",
       "width": 128,
       "height": 128
     },
     {
+      "id": "icon_lighthouse_mini",
+      "path": "/assets/icons/icon_lighthouse_mini.png",
+      "width": 256,
+      "height": 256
+    },
+    {
       "id": "icon_map",
       "path": "/assets/icons/icon_map.png",
       "width": 128,
       "height": 128
+    },
+    {
+      "id": "icon_medal",
+      "path": "/assets/icons/icon_medal.png",
+      "width": 256,
+      "height": 256
     },
     {
       "id": "icon_milk",
@@ -1316,10 +1412,22 @@
       "height": 128
     },
     {
+      "id": "icon_order_board",
+      "path": "/assets/icons/icon_order_board.png",
+      "width": 256,
+      "height": 256
+    },
+    {
       "id": "icon_peach",
       "path": "/assets/icons/icon_peach.png",
       "width": 128,
       "height": 128
+    },
+    {
+      "id": "icon_promote_scroll",
+      "path": "/assets/icons/icon_promote_scroll.png",
+      "width": 256,
+      "height": 256
     },
     {
       "id": "icon_repair_hammer",
@@ -2082,6 +2190,18 @@
       "path": "/assets/sprites/props/merchant_ship.png",
       "width": 512,
       "height": 512
+    },
+    {
+      "id": "prop_golden_gate",
+      "path": "/assets/sprites/props/prop_golden_gate.png",
+      "width": 256,
+      "height": 256
+    },
+    {
+      "id": "prop_lighthouse_mini",
+      "path": "/assets/sprites/props/prop_lighthouse_mini.png",
+      "width": 384,
+      "height": 384
     },
     {
       "id": "rock_mossy",

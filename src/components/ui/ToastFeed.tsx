@@ -47,7 +47,9 @@ export function ToastFeed() {
     const resize = new ResizeObserver(() => updateTop());
     const updateTop = () => {
       const anchor = ui?.querySelector<HTMLElement>('.tutorial') ?? ui?.querySelector<HTMLElement>('#game-hud');
-      setTop(Math.max(8, Math.ceil((anchor?.getBoundingClientRect().bottom ?? 0) + 8)));
+      const offset = Math.max(8, Math.ceil((anchor?.getBoundingClientRect().bottom ?? 0) + 8));
+      ui?.style.setProperty('--notices-top', offset + 'px');
+      setTop(offset);
     };
     const observeAnchors = () => {
       resize.disconnect();

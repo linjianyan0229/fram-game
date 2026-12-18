@@ -1,4 +1,5 @@
-import type { BuildableType, EquipRarity, EquipSlot, FruitType, IslandId, MarketTarget, OrchardTreeType, PirateDifficultyMode, ProduceType, Species, WorkerRole } from '../types/game';
+import { ASSETS } from './assets';
+import type { BuildableType, IslandState, EquipRarity, EquipSlot, FruitType, IslandId, MarketTarget, OrchardTreeType, PirateDifficultyMode, ProduceType, Species, WorkerRarity, WorkerRole } from '../types/game';
 
 export const LEVEL_XP = [0, 120, 380, 900, 1900, 3600, 6200, 10000];
 export const SPECIES_CONFIG: Record<Species, {
@@ -17,6 +18,8 @@ export const SPECIES_CONFIG: Record<Species, {
 export const BUILD_CONFIG: Record<BuildableType, { name: string; price: number; refund: number; xp: number; level: number; icon: string; footprint: number }> = {
   fence: { name: '木栅栏', price: 10, refund: 5, xp: 2, level: 1, icon: '/assets/icons/icon_fence.png', footprint: 1 },
   fence_gate: { name: '木栅栏门', price: 25, refund: 12, xp: 4, level: 1, icon: '/assets/icons/icon_fence_gate.png', footprint: 1 },
+  deco_golden_gate: { name: '鎏金荣誉栅栏门', price: 120, refund: 60, xp: 15, level: 1, icon: ASSETS.icons.golden_gate, footprint: 1 },
+  deco_lighthouse_mini: { name: '海港迷你灯塔', price: 450, refund: 225, xp: 35, level: 1, icon: ASSETS.icons.lighthouse_mini, footprint: 1 },
   hay_trough: { name: '干草饲料槽', price: 120, refund: 60, xp: 15, level: 2, icon: '/assets/icons/icon_hay.png', footprint: 1 },
   barn_shed: { name: '海岛木谷仓', price: 600, refund: 300, xp: 45, level: 3, icon: '/assets/sprites/props/barn_shed.png', footprint: 1 },
   tree_oak: { name: '草原橡树', price: 40, refund: 20, xp: 5, level: 2, icon: '/assets/sprites/props/tree_oak.png', footprint: 1 },
@@ -39,11 +42,11 @@ export const ISLAND_CONFIG: Record<IslandId, {
   island_snow: { name: '雪松冰原岛', price: 12000, level: 5, gridSize: 8, center: [17.5, 0, -5], theme: 'snow', capacity: 14, fruitGrowthBonus: {} },
 };
 
-export const ORCHARD_CONFIG: Record<OrchardTreeType, { name: string; fruit: FruitType; price: number; level: number; growthSeconds: number; cycleSeconds: number; salePrice: number; icon: string }> = {
-  apple_tree: { name: '红苹果树', fruit: 'apple', price: 120, level: 2, growthSeconds: 75, cycleSeconds: 35, salePrice: 24, icon: '/assets/icons/icon_apple.png' },
-  orange_tree: { name: '甜香橙树', fruit: 'orange', price: 180, level: 2, growthSeconds: 90, cycleSeconds: 40, salePrice: 36, icon: '/assets/icons/icon_orange.png' },
-  coconut_tree: { name: '金椰果树', fruit: 'coconut', price: 320, level: 3, growthSeconds: 120, cycleSeconds: 48, salePrice: 62, icon: '/assets/icons/icon_coconut.png' },
-  golden_peach_tree: { name: '黄金桃树', fruit: 'peach', price: 650, level: 4, growthSeconds: 180, cycleSeconds: 65, salePrice: 145, icon: '/assets/icons/icon_peach.png' },
+export const ORCHARD_CONFIG: Record<OrchardTreeType, { name: string; fruit: FruitType; harvestXp: number; price: number; level: number; growthSeconds: number; cycleSeconds: number; salePrice: number; icon: string }> = {
+  apple_tree: { name: '红苹果树', fruit: 'apple', harvestXp: 4, price: 120, level: 2, growthSeconds: 75, cycleSeconds: 35, salePrice: 24, icon: '/assets/icons/icon_apple.png' },
+  orange_tree: { name: '甜香橙树', fruit: 'orange', harvestXp: 6, price: 180, level: 2, growthSeconds: 90, cycleSeconds: 40, salePrice: 36, icon: '/assets/icons/icon_orange.png' },
+  coconut_tree: { name: '金椰果树', fruit: 'coconut', harvestXp: 10, price: 320, level: 3, growthSeconds: 120, cycleSeconds: 48, salePrice: 62, icon: '/assets/icons/icon_coconut.png' },
+  golden_peach_tree: { name: '黄金桃树', fruit: 'peach', harvestXp: 18, price: 650, level: 4, growthSeconds: 180, cycleSeconds: 65, salePrice: 145, icon: '/assets/icons/icon_peach.png' },
 };
 
 export const ISLAND_TIER_REQUIREMENTS = {
@@ -57,6 +60,7 @@ export const ISLAND_UNLOCK_REQUIREMENTS: Record<Exclude<IslandId, 'island_meadow
   island_snow: { level: 5, coins: 12000, prerequisite: 'island_tropical', prerequisiteTier: 3, items: { alpaca_wool: 15, peach: 10 }, goldenItems: 5, pirates: 5 },
 };
 
+export const WORKER_RARITY_NAMES: Record<WorkerRarity, string> = { common: '普通', rare: '精良', master: '大师' };
 export const WORKER_CONFIG: Record<WorkerRole, { name: string; price: number; level: number; efficiency: number; attack: number; defense: number; stamina: number; asset: string }> = {
   rancher: { name: '牧场牧工', price: 280, level: 2, efficiency: 1, attack: 6, defense: 6, stamina: 100, asset: '/assets/sprites/workers/rancher_idle.png' },
   gardener: { name: '果园园丁', price: 300, level: 2, efficiency: 1, attack: 5, defense: 5, stamina: 100, asset: '/assets/sprites/workers/gardener_idle.png' },
@@ -81,9 +85,47 @@ export const PIRATE_MODE_CONFIG: Record<PirateDifficultyMode, { label: string; r
   danger: { label: '危险', reward: 1.8, cooldownMin: 240, cooldownMax: 360, icon: '/assets/icons/icon_mode_danger.png' },
 };
 
-export const MARKET_HEADLINES: Array<[MarketTarget, string]> = [
-  ['wool', '北方港口急需保暖羊毛，今天羊毛按 1.3 倍高价收！'],
-  ['milk', '海湾旅店正在备货，今日鲜奶可卖出 1.3 倍价格！'],
-  ['egg', '海港旅店征集鲜蛋，今日鸡蛋高价收购！'],
-  ['adult_sheep', '远航船队需要绵羊，成年绵羊今日溢价收购！'],
+export const MARKET_HEADLINES: { target: MarketTarget; headline: string; minLevel: number }[] = [
+  { target: 'wool', minLevel: 1, headline: '北方港口急需保暖羊毛，今天羊毛按 1.3 倍高价收！' },
+  { target: 'milk', minLevel: 1, headline: '海湾旅店正在备货，今日鲜奶可卖出 1.3 倍价格！' },
+  { target: 'egg', minLevel: 1, headline: '海港旅店征集鲜蛋，今日鸡蛋高价收购！' },
+  { target: 'truffle', minLevel: 2, headline: '船长晚宴开席，厨房急购黑松露！' },
+  { target: 'alpaca_wool', minLevel: 3, headline: '海风裁缝铺赶制礼服，高价收购彩云绒！' },
+  { target: 'dewdrop', minLevel: 4, headline: '群岛灯会征集晨露结晶，今日高价收购！' },
+  { target: 'apple', minLevel: 2, headline: '远洋船队补给，急需新鲜红苹果！' },
+  { target: 'orange', minLevel: 2, headline: '海边果汁摊生意兴隆，高价收购甜香橙！' },
+  { target: 'coconut', minLevel: 3, headline: '热岛消暑季，冰椰子供不应求！' },
+  { target: 'peach', minLevel: 4, headline: '商会备办节礼，高价收购金桃！' },
+  { target: 'adult_sheep', minLevel: 1, headline: '远航船队需要绵羊，成年绵羊今日溢价收购！' },
+  { target: 'adult_cow', minLevel: 1, headline: '新牧场招募奶牛，成年奶牛今日溢价收购！' },
+  { target: 'adult_pig', minLevel: 2, headline: '松林丰收在即，高价收购成年松露小猪！' },
+  { target: 'adult_deer', minLevel: 4, headline: '星光谷迎来新居民，高价收购成年梅花鹿！' },
 ];
+
+export type CoreBuilding = 'barn_shed' | 'smithy' | 'watchtower';
+interface UpgradeStep {
+  level: number; coins: number; items: Partial<Record<ProduceType, number>>;
+  goldenItems?: number; medals?: number; effect: string;
+}
+export const BUILDING_UPGRADE_CONFIG: Record<CoreBuilding, Record<2 | 3, UpgradeStep>> = {
+  barn_shed: {
+    2: { level: 4, coins: 1200, items: { wool: 15, apple: 10 }, effect: '自动采收本岛果园 · 溢价 1.20× → 1.28×' },
+    3: { level: 6, coins: 3500, items: { alpaca_wool: 12, peach: 8 }, goldenItems: 3, effect: '周期缩短 30% · 溢价 1.28× → 1.35×，水果也享溢价' },
+  },
+  smithy: {
+    2: { level: 4, coins: 900, items: { milk: 12, truffle: 6 }, effect: '锻造费 −15% · 20% 概率返还 1 份主材料' },
+    3: { level: 6, coins: 2800, items: { dewdrop: 6 }, goldenItems: 3, effect: '锻造费 −25% · 本岛雇员攻防、效率与体力上限 +8%' },
+  },
+  watchtower: {
+    2: { level: 4, coins: 1000, items: { coconut: 10, truffle: 5 }, effect: '伤害 22 → 34 · 间隔 1.6 秒 · 射程 3 格 · 眩晕 0.8 秒' },
+    3: { level: 6, coins: 2600, items: { peach: 8 }, medals: 1, effect: '伤害 34 → 50 · 间隔 1.4 秒 · 射程 3.5 格 · 眩晕 1 秒 · 1.2 格内溅射 50%' },
+  },
+};
+
+export function buildingLevel(island: IslandState, type: CoreBuilding) {
+  let best: 0 | 1 | 2 | 3 = 0;
+  for (const structure of Object.values(island.structures)) {
+    if (structure.type === type && (structure.level ?? 1) > best) best = structure.level ?? 1;
+  }
+  return best;
+}

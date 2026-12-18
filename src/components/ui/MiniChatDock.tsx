@@ -18,6 +18,8 @@ export function MiniChatDock() {
   const titleId = `${dockId}-title`;
   const playMode = useGameStore(state => state.playMode);
   const identity = useGameStore(state => state.marketIdentity);
+  const paletteOpen = useGameStore(({ toolMode, activeModal }) => activeModal === null &&
+    (toolMode === 'build' || toolMode === 'livestock' || toolMode === 'orchard'));
   const unread = useGameStore(state => state.onlineUnread);
   const [collapsed, setCollapsed] = useState(false);
   const [channel, setChannel] = useState<ChatChannel>('world');
@@ -92,12 +94,12 @@ export function MiniChatDock() {
   };
 
   if (collapsed) return <button type="button" className="p4-dock-bubble p4-mini-chat__collapsed" aria-label={`展开港湾聊天，${unread.dm + unread.friendsChat} 条未读`}
-    aria-controls={panelId} aria-expanded={false} title="港湾聊天" onClick={() => setCollapsed(false)}>
+    data-palette-open={paletteOpen} aria-controls={panelId} aria-expanded={false} title="港湾聊天" onClick={() => setCollapsed(false)}>
     <MessageCircle size={21} aria-hidden="true" />
     {unread.dm + unread.friendsChat > 0 && <b className="p4-mini-chat__collapsed-count">{Math.min(99, unread.dm + unread.friendsChat)}</b>}
   </button>;
 
-  return <section id={panelId} className="p4-mini-chat p4-mini-chat--sea-glass" aria-labelledby={titleId}>
+  return <section id={panelId} className="p4-mini-chat p4-mini-chat--sea-glass" data-palette-open={paletteOpen} aria-labelledby={titleId}>
     <header className="p4-mini-chat__header">
       <div className="p4-mini-chat__identity">
         <span className="p4-mini-chat__mark" aria-hidden="true"><MessageCircle size={17} /></span>

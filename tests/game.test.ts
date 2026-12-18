@@ -41,6 +41,9 @@ beforeEach(async () => {
   memoryStorage.clear();
   const gameStore = await loadStore();
   gameStore.getState().resetGame();
+  // These legacy price checks exercise regular quotes independent of the calendar.
+  const { dailyOrders } = gameStore.getState();
+  gameStore.setState({ dailyOrders: { ...dailyOrders, special: { ...dailyOrders.special, sold: 20 } } });
 });
 
 after(() => {

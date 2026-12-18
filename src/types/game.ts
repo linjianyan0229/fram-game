@@ -17,14 +17,30 @@ export type WorkerRarity = 'common' | 'rare' | 'master';
 export type WorkerActivity = 'idle' | 'moving' | 'working' | 'fighting' | 'resting';
 export type EquipSlot = 'weapon' | 'hat' | 'accessory';
 export type EquipRarity = 'common' | 'uncommon' | 'rare' | 'epic';
-export type BuildableType = 'fence' | 'fence_gate' | 'hay_trough' | 'barn_shed' | 'tree_oak' | 'tree_palm' | 'bush_flower' | 'rock_mossy' | 'smithy' | 'watchtower' | 'ruin_damaged' | 'tree_stump_damaged';
+export type BuildableType = 'fence' | 'fence_gate' | 'deco_golden_gate' | 'deco_lighthouse_mini' | 'hay_trough' | 'barn_shed' | 'tree_oak' | 'tree_palm' | 'bush_flower' | 'rock_mossy' | 'smithy' | 'watchtower' | 'ruin_damaged' | 'tree_stump_damaged';
 export type MarketTarget = ProduceType | 'adult_chicken' | 'adult_sheep' | 'adult_cow' | 'adult_pig' | 'adult_alpaca' | 'adult_deer';
 export type ModalName = 'merchant' | 'map' | 'level' | 'reset' | 'phase2' | 'online' | null;
 export type Phase2Panel = 'inventory' | 'animals' | 'orchard' | 'workers' | 'island' | 'pirates' | 'settings' | null;
 
 export type OnlineTab = 'overview' | 'market' | 'boards' | 'social' | 'chat' | 'mail' | 'account';
 
-export interface StructureState { type: BuildableType; placedAt: number; originalType?: BuildableType; durability?: number }
+export type OrderTier = 'basic' | 'advanced' | 'featured';
+export interface DailySpecialQuote {
+  dateKey: string; target: ProduceType; multiplier: 1.5; limit: 20; sold: number;
+}
+export interface DailyOrderItem { itemId: ProduceType; required: number }
+export interface DailyOrder {
+  id: string; slot: 0 | 1 | 2; tier: OrderTier; title: string; requirements: DailyOrderItem[];
+  rewardCoins: number; rewardXp: number; rewardItems?: Partial<Record<ProduceType, number>>;
+  rewardMedals?: number; completed: boolean;
+}
+export interface DailyOrdersState {
+  dateKey: string; orders: DailyOrder[]; freeRerollsLeft: number; paidRerollsUsed: number;
+  bonusClaimed: boolean; special: DailySpecialQuote;
+}
+export type MedalItemId = 'worker_promote_scroll' | 'golden_feed_bag' | 'hearth_blessing'
+  | 'deco_lighthouse_mini' | 'deco_golden_gate' | 'blueprint_master_bundle';
+export interface StructureState { level?: 1 | 2 | 3; type: BuildableType; placedAt: number; originalType?: BuildableType; durability?: number }
 export interface OrchardPlotState {
   key: string; treeType: OrchardTreeType; plantedAt: number; growthSeconds: number;
   stage: OrchardStage; readyFruits: number; wateredUntil: number; fertilized: boolean;
@@ -34,9 +50,10 @@ export interface ManureDropState { id: string; x: number; z: number; createdAt: 
 export interface MemorialState { id: string; x: number; z: number; createdAt: number; name: string }
 export interface IslandState {
   id: IslandId; unlocked: boolean; unlockedAt?: number; tier: 1 | 2 | 3 | 4; gridSize: number;
+  barnTimer?: number;
   structures: Record<string, StructureState>; enclosedCells: string[];
   orchardPlots: Record<string, OrchardPlotState>; manureDrops: ManureDropState[];
-  damagedCells: Record<string, { originalType: BuildableType; damagedAt: number; orchard?: OrchardPlotState }>;
+  damagedCells: Record<string, { originalType: BuildableType; originalLevel?: 1 | 2 | 3; damagedAt: number; orchard?: OrchardPlotState }>;
   memorials: MemorialState[]; securityRating: number;
 }
 export interface AnimalState {
@@ -79,7 +96,7 @@ export interface PirateRaidState {
   phase: RaidPhase; effectiveMode: PirateDifficultyMode; targetIslandId: IslandId | null;
   warningEndsAt: number; raidEndsAt: number; nextEligibleAt: number; shipProgress: number;
   pirates: PirateUnit[]; difficultyTier: number;
-  combatTimer?: number; lastAttackAt?: number; lastTollAt?: number; towerTimer?: number;
+  combatTimer?: number; lastAttackAt?: number; lastTollAt?: number; towerTimer?: number; towerTimers?: Record<string, number>;
   lastRaidReport?: { outcome: 'victory' | 'defeated'; coinsDelta: number; destroyedStructures: number; killedAnimals: number; killedWorkers: number; hearthDamage: number };
 }
 export interface MarketIdentity { id: string; token: string; username: string; nickname: string }
@@ -89,7 +106,11 @@ export interface GameState {
   selectedStructure: { islandId: IslandId; key: string } | null; selectedOrchardKey: string | null; selectedOrchardType: OrchardTreeType | null;
   islands: Record<IslandId, IslandState>; animals: AnimalState[]; inventory: Inventory; barnInventory: Inventory;
   bondPremiumInventory?: Record<string, number>;
-  collection?: { discovered: string[]; blueprints: string[]; medals: number };
+  barnPremiumInventory?: Record<string, number>;
+  dailyOrders: DailyOrdersState;
+  specialItems?: { worker_promote_scroll?: number; golden_feed_bag?: number };
+  collection?: { discovered: string[]; blueprints: string[]; medals: number; claimedMilestones?: number[]; unlockedPerks?: string[] };
+  onlineMarketItem?: ProduceType | null;
   marketBonus: MarketBonus; soundEnabled: boolean; tutorialStep: number; tutorialDismissed: boolean; stats: GameStats;
   lastSavedAt: number; activeModal: ModalName; toasts: Array<{ id: number; message: string; tone: 'success' | 'info' | 'warning' }>;
   levelUpNotice: number | null; barnTimer: number;
@@ -114,7 +135,15 @@ export interface GameActions {
   selectStructure: (selection: GameState['selectedStructure']) => void; setSoundEnabled: (enabled: boolean) => void;
   tick: (dt: number) => void; addToast: (message: string, tone?: 'success' | 'info' | 'warning') => void;
   dismissToast: (id: number) => void; resetGame: () => void;
-  openOnlineModal: (tab?: OnlineTab, peerId?: string | null) => void;
+  openOnlineModal: (tab?: OnlineTab, peerId?: string | null, marketItem?: ProduceType | null) => void;
+  deliverOrder: (id: string) => boolean;
+  rerollOrder: (id: string) => boolean;
+  claimDailyBonus: () => boolean;
+  claimMilestone: (count: number) => boolean;
+  buyMedalItem: (id: MedalItemId) => boolean;
+  useGoldenFeed: () => boolean;
+  promoteWorker: (id: string) => boolean;
+  upgradeStructure: (key: string, islandId?: IslandId) => boolean;
   openPhase2Panel: (panel: Phase2Panel) => void; setRenderMode: (mode: RenderMode) => void;
   setQualityTier: (tier: QualityTier) => void;
   setOfflinePirateMode: (mode: PirateDifficultyMode) => void; setPlayMode: (mode: PlayMode) => void;

@@ -1,7 +1,7 @@
 {
   "name": "create-world-island-game",
   "private": true,
-  "version": "2.2.0",
+  "version": "2.5.0",
   "type": "module",
   "scripts": {
     "dev": "vite --host 0.0.0.0",
@@ -26,7 +26,8 @@
     "db:migrate": "tsx server/src/migrate.ts",
     "db:migrate:sqlite": "tsx scripts/migrate-sqlite-to-pg.ts",
     "test:backend:pg": "tsx --test server/tests/*.test.ts",
-    "test:browser:phase4": "tsx scripts/browser-phase4.ts"
+    "test:browser:phase4": "tsx scripts/browser-phase4.ts",
+    "test:browser:phase5a": "tsx scripts/browser-phase5a.ts"
   },
   "dependencies": {
     "@fastify/cors": "^11.4.3",

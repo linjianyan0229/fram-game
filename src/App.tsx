@@ -31,7 +31,12 @@ export default function App() {
     const identity = readOnlineIdentity();
     if (!identity || localStorage.getItem('create-world-last-play-mode') !== 'online') return;
     useGameStore.getState().setPlayMode('online');
-    void refreshOnlineSave(identity).catch(() => useGameStore.getState().addToast('联机暂不可用，进度已保存在本机；可切回单机继续游玩。', 'warning'));
+    void refreshOnlineSave(identity).catch(() => {
+      const state = useGameStore.getState();
+      if (state.playMode === 'online' && !state.marketIdentity && readOnlineIdentity()?.token === identity.token) {
+        state.addToast('联机暂不可用，进度已保存在本机；可切回单机继续游玩。', 'warning');
+      }
+    });
   }, []);
 
   useEffect(() => {
@@ -94,7 +99,11 @@ export default function App() {
       const identity = state.marketIdentity ?? readOnlineIdentity();
       if (!identity) return;
       try { await syncOnlineSave(identity); }
-      catch (error) { state.addToast(error instanceof Error ? '联机存档同步失败：' + error.message : '联机存档同步失败。', 'warning'); }
+      catch (error) {
+        if (useGameStore.getState().marketIdentity?.token === identity.token) {
+          state.addToast(error instanceof Error ? '联机存档同步失败：' + error.message : '联机存档同步失败。', 'warning');
+        }
+      }
     };
     const timer = window.setInterval(() => void sync(), 30000);
     const cacheTimer = window.setInterval(cacheOnlineProgress, 2000);

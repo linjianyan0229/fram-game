@@ -1,5 +1,7 @@
 import { compactManure, MAX_MANURE_DROPS, manureAmount } from './manure';
-import { getEnclosedCells } from './enclosure';
+import { getEnclosedCells, getGoldenEnclosedCells } from './enclosure';
+import { buildingLevel } from './buildings';
+import { creditBarn, debitStock } from './economy';
 import { EQUIPMENT_CONFIG, ISLAND_CONFIG, LEVEL_XP, ORCHARD_CONFIG, PIRATE_MODE_CONFIG, SPECIES_CONFIG, WORKER_CONFIG } from '../config/gameConfig';
 import { damagePirate, PIRATE_CLEANUP_MS } from './pirates';
 import { groundRoute } from './navigation';
@@ -10,6 +12,12 @@ const RAID_WARNING_MS = 30_000;
 const RAID_DURATION_MS = 45_000;
 const MELEE_RANGE = 1;
 const GUARD_TAUNT_RANGE = 2;
+const EPSILON = 1e-9;
+const TOWER_STATS = {
+  1: { damage: 22, interval: 1.8, range: 2.5, stunMs: 600 },
+  2: { damage: 34, interval: 1.6, range: 3, stunMs: 800 },
+  3: { damage: 50, interval: 1.4, range: 3.5, stunMs: 1000 },
+} as const;
 const EFFECT_MS = 2_000;
 const SOCIAL_COOLDOWN_MS = 15_000;
 const DIG_COOLDOWN_MS = 30_000;
@@ -70,13 +78,21 @@ function cloneState(source: GameState): GameState {
     animals: source.animals.map((animal) => ({ ...animal })),
     inventory: { ...source.inventory },
     bondPremiumInventory: source.bondPremiumInventory ? { ...source.bondPremiumInventory } : undefined,
-    collection: source.collection ? { ...source.collection, discovered: [...source.collection.discovered], blueprints: [...source.collection.blueprints] } : undefined,
+    collection: source.collection ? {
+      ...source.collection,
+      discovered: [...source.collection.discovered],
+      blueprints: [...source.collection.blueprints],
+      ...(source.collection.claimedMilestones && { claimedMilestones: [...source.collection.claimedMilestones] }),
+      ...(source.collection.unlockedPerks && { unlockedPerks: [...source.collection.unlockedPerks] }),
+    } : undefined,
     barnInventory: { ...source.barnInventory },
+    barnPremiumInventory: source.barnPremiumInventory ? { ...source.barnPremiumInventory } : undefined,
     stats: { ...source.stats },
     workers: source.workers.map((worker) => ({ ...worker, equipment: { ...worker.equipment } })),
     equipmentBag: source.equipmentBag.map(item => ({ ...item })),
     pirateRaid: {
       ...source.pirateRaid,
+      towerTimers: source.pirateRaid.towerTimers ? { ...source.pirateRaid.towerTimers } : undefined,
       pirates: source.pirateRaid.pirates.map((pirate) => ({ ...pirate })),
       lastRaidReport: source.pirateRaid.lastRaidReport ? { ...source.pirateRaid.lastRaidReport } : undefined,
     },
@@ -85,10 +101,9 @@ function cloneState(source: GameState): GameState {
   };
 }
 
-function addItem(state: GameState, item: string, amount: number, barn = false) {
+function addItem(state: GameState, item: string, amount: number) {
   if (amount <= 0) return;
-  const target = barn ? state.barnInventory : state.inventory;
-  target[item] = (target[item] ?? 0) + amount;
+  state.inventory[item] = (state.inventory[item] ?? 0) + amount;
 }
 
 function playerLevelForXp(xp: number) {
@@ -141,6 +156,28 @@ function nearbyCloverBonus(state: GameState, animal: AnimalState) {
   });
 }
 
+// Island drafts change every tick, but the layout survives until a build, repair or raid.
+const animalZones = new WeakMap<IslandState['structures'], {
+  gridSize: number; golden: Set<string>; trough: Set<string>; lighthouse: Set<string>;
+}>();
+function zonesFor(island: IslandState) {
+  const cached = animalZones.get(island.structures);
+  if (cached?.gridSize === island.gridSize) return cached;
+  const trough = new Set<string>();
+  const lighthouse = new Set<string>();
+  for (const [key, { type }] of Object.entries(island.structures)) {
+    if (type !== 'hay_trough' && type !== 'deco_lighthouse_mini') continue;
+    const [x, z] = key.split(',').map(Number);
+    for (let dx = -2; dx <= 2; dx += 1) for (let dz = -2; dz <= 2; dz += 1) {
+      if (type === 'deco_lighthouse_mini') lighthouse.add(keyOf(x + dx, z + dz));
+      else if (Math.abs(dx) + Math.abs(dz) <= 2) trough.add(keyOf(x + dx, z + dz));
+    }
+  }
+  const zones = { gridSize: island.gridSize, golden: new Set(getGoldenEnclosedCells(island)), trough, lighthouse };
+  animalZones.set(island.structures, zones);
+  return zones;
+}
+
 function updateAnimal(state: GameState, animal: AnimalState, dt: number, startAt: number, at: number, rng: () => number) {
   const island = getIsland(state, animal.islandId);
   const config = SPECIES_CONFIG[animal.species];
@@ -148,32 +185,29 @@ function updateAnimal(state: GameState, animal: AnimalState, dt: number, startAt
   const oldMood = animal.mood;
   const oldCleanliness = animal.cleanliness;
   const cell = keyOf(Math.floor(animal.x), Math.floor(animal.z));
+  const zones = zonesFor(island);
   animal.inEnclosure = island.enclosedCells.includes(cell);
-  animal.nearTrough = Object.entries(island.structures).some(([key, structure]) => {
-    if (structure.type !== 'hay_trough') return false;
-    const [x, z] = key.split(',').map(Number);
-    return Math.abs(Math.floor(animal.x) - x) + Math.abs(Math.floor(animal.z) - z) <= 2;
-  });
+  animal.nearTrough = zones.trough.has(cell);
 
   const hungerChange = animal.nearTrough ? Math.max(0, Math.max(70, oldHunger) - oldHunger) : 0;
   animal.hunger = clamp(oldHunger - dt * 0.1 + hungerChange, 0, 100);
   const cleanlinessLoss = dt * 0.1;
   animal.cleanliness = clamp(oldCleanliness - cleanlinessLoss, 0, 100);
   const scared = animal.scaredUntil > startAt;
-  const baseMood = animal.inEnclosure ? 0.02 : -0.01;
-  const flowerRecovery = ISLAND_CONFIG[animal.islandId].theme === 'flower' && baseMood > 0 ? baseMood * 0.3 : 0;
+  const islandConfig = ISLAND_CONFIG[animal.islandId];
+  const recovery = 0.02 * (islandConfig.theme === 'flower' ? 1.3 : 1) * (zones.lighthouse.has(cell) ? 1.5 : 1);
+  const baseMood = animal.inEnclosure ? recovery : -0.01;
   const dirtyPenalty = oldCleanliness < 35 ? 0.03 : 0;
   const scaredPenalty = scared ? 0.12 : 0;
   const alpacaPenaltyScale = animal.species === 'alpaca' ? 0.5 : 1;
-  animal.mood = clamp(oldMood + dt * (baseMood + flowerRecovery - dirtyPenalty - scaredPenalty * alpacaPenaltyScale), 0, 100);
+  animal.mood = clamp(oldMood + dt * (baseMood - dirtyPenalty - scaredPenalty * alpacaPenaltyScale), 0, 100);
   animal.bond = clamp(animal.bond, 0, 500);
 
   const ageMultiplier = (oldHunger >= 80 ? 1.2 : 1) * (animal.nearTrough ? 1.4 : 1) * (state.level >= 5 ? 1.15 : 1);
   animal.ageSeconds += dt * ageMultiplier;
   animal.isAdult = animal.isAdult || animal.ageSeconds >= config.growthSeconds;
 
-  const islandConfig = ISLAND_CONFIG[animal.islandId];
-  let productionMultiplier = animal.inEnclosure ? 1.25 : 1;
+  let productionMultiplier = animal.inEnclosure ? (zones.golden.has(cell) ? 1.35 : 1.25) : 1;
   if (animal.nearTrough) productionMultiplier *= 1.2;
   if (animal.hunger < 30) productionMultiplier *= 0.8;
   if (animal.mood >= 80) productionMultiplier *= 1.2;
@@ -379,8 +413,13 @@ function workerLevelMultiplier(worker: WorkerState) {
   return 1 + Math.max(0, worker.level - 1) * 0.1;
 }
 
-function workerAttributeMultiplier(state: GameState, worker: WorkerState) {
+function workerBaseMultiplier(state: GameState, worker: WorkerState) {
   return workerQuality(worker) * workerLevelMultiplier(worker) * (hasEquipment(state, worker, 'captain_hat') ? 1.15 : 1);
+}
+
+function workerAttributeMultiplier(state: GameState, worker: WorkerState) {
+  const smithyBonus = buildingLevel(state.islands[worker.islandId], 'smithy') === 3 ? 1.08 : 1;
+  return workerBaseMultiplier(state, worker) * smithyBonus;
 }
 
 function workerStat(state: GameState, worker: WorkerState, stat: 'attack' | 'defense' | 'efficiency') {
@@ -391,7 +430,7 @@ function workerStat(state: GameState, worker: WorkerState, stat: 'attack' | 'def
   return (WORKER_CONFIG[worker.role][stat] + bonus) * workerAttributeMultiplier(state, worker);
 }
 
-function syncWorkerLimits(state: GameState, worker: WorkerState) {
+export function syncWorkerLimits(state: GameState, worker: WorkerState) {
   // Recompute from canonical bases, never from the previously boosted limits.
   const maximum = Math.round(WORKER_CONFIG[worker.role].stamina * workerAttributeMultiplier(state, worker));
   worker.maxStamina = maximum;
@@ -401,7 +440,7 @@ function syncWorkerLimits(state: GameState, worker: WorkerState) {
 }
 
 function workerMoveSpeed(state: GameState, worker: WorkerState, at: number) {
-  return 2 * workerAttributeMultiplier(state, worker)
+  return 2 * workerBaseMultiplier(state, worker)
     * (hasEquipment(state, worker, 'straw_hat') ? 1.1 : 1)
     * (hasEquipment(state, worker, 'copper_can') ? 1.15 : 1)
     * ((worker.vigorUntil ?? 0) > at ? 1.3 : 1);
@@ -467,32 +506,32 @@ function awardWorkerExp(worker: WorkerState, amount: number) {
 function harvestAnimal(state: GameState, animal: AnimalState, worker: WorkerState | null, rng: () => number) {
   if (animal.readyProduceCount <= 0) return 0;
   const config = SPECIES_CONFIG[animal.species];
-  const isGolden = (animal.readyGoldenCount ?? 0) > 0 || (animal.readyGoldenCount === undefined && animal.goldenNextProduce === true);
+  const isGolden = (animal.readyGoldenCount ?? 0) > 0;
   const item = isGolden ? config.goldenProduce : config.produce;
   const doubleHarvest = worker ? hasEquipment(state, worker, 'golden_shears') && randomValue(rng) < 0.15 : false;
   const count = doubleHarvest ? 2 : 1;
   animal.readyProduceCount -= 1;
-  if ((animal.readyGoldenCount ?? 0) > 0) animal.readyGoldenCount = (animal.readyGoldenCount ?? 0) - 1;
-  else if (animal.goldenNextProduce) animal.goldenNextProduce = false;
-  const island = state.islands[animal.islandId];
-  const hasBarn = Object.values(island.structures).some((structure) => structure.type === 'barn_shed');
+  if (isGolden) animal.readyGoldenCount = (animal.readyGoldenCount ?? 0) - 1;
+  const barnLevel = buildingLevel(state.islands[animal.islandId], 'barn_shed');
   addItem(state, item, count);
   const bondPremium = clamp(Math.floor(animal.bond / 100) * 0.05, 0, 0.25);
   if (bondPremium > 0) {
     state.bondPremiumInventory ??= {};
     state.bondPremiumInventory[item] = (state.bondPremiumInventory[item] ?? 0) + bondPremium * count;
   }
-  if (hasBarn) addItem(state, item, count, true);
+  if (barnLevel) creditBarn(state, item, count, barnLevel);
   state.stats.totalHarvested += count;
   addPlayerXp(state, config.harvestXp * count);
   return count;
 }
 
-function harvestOrchard(state: GameState, plot: OrchardPlotState, worker: WorkerState | null, rng: () => number) {
+/** Mutates the supplied draft and plot. Manual and barn harvests pass a null worker. */
+export function harvestOrchard(state: GameState, plot: OrchardPlotState, worker: WorkerState | null, rng: () => number, island: IslandState) {
   if (plot.readyFruits <= 0) return 0;
-  const fruit = ORCHARD_CONFIG[plot.treeType].fruit;
-  let golden = Math.min(plot.readyGoldenFruits ?? 0, plot.readyFruits);
-  let normal = plot.readyFruits - golden;
+  const { fruit, harvestXp } = ORCHARD_CONFIG[plot.treeType];
+  const count = plot.readyFruits;
+  let golden = clamp(plot.readyGoldenFruits ?? 0, 0, count);
+  let normal = count - golden;
   if (worker && hasEquipment(state, worker, 'spirit_can')) {
     while (normal > 0 && randomValue(rng) < 0.15) {
       golden += 1;
@@ -501,7 +540,13 @@ function harvestOrchard(state: GameState, plot: OrchardPlotState, worker: Worker
   }
   addItem(state, fruit, normal);
   addItem(state, 'golden_' + fruit, golden);
-  const count = plot.readyFruits;
+  const barnLevel = buildingLevel(island, 'barn_shed');
+  if (barnLevel === 3) {
+    if (normal > 0) creditBarn(state, fruit, normal, barnLevel);
+    if (golden > 0) creditBarn(state, 'golden_' + fruit, golden, barnLevel);
+  }
+  state.stats.totalHarvested += count;
+  addPlayerXp(state, normal * harvestXp + golden * Math.floor(harvestXp * 1.5));
   plot.readyFruits = 0;
   plot.readyGoldenFruits = 0;
   plot.stage = 'blooming';
@@ -567,7 +612,7 @@ function completeWorkerTask(state: GameState, worker: WorkerState, task: WorkerT
     }
     case 'orchard-harvest': {
       const plot = task.plotKey && island.orchardPlots[task.plotKey]?.readyFruits > 0 ? writablePlot(island, task.plotKey) : undefined;
-      if (plot) completed = harvestOrchard(state, plot, worker, rng) > 0;
+      if (plot) completed = harvestOrchard(state, plot, worker, rng, island) > 0;
       break;
     }
     case 'orchard-water': {
@@ -735,17 +780,28 @@ function updateWorkers(state: GameState, dt: number, at: number, rng: () => numb
 }
 
 function autoHarvestBarns(state: GameState, dt: number, rng: () => number) {
-  const timer = state.barnTimer + dt;
-  if (timer < 8) {
-    state.barnTimer = timer;
-    return;
-  }
-  state.barnTimer = timer % 8;
-  for (const animal of state.animals) {
-    if (animal.readyProduceCount <= 0) continue;
-    const island = state.islands[animal.islandId];
-    if (!Object.values(island.structures).some((structure) => structure.type === 'barn_shed')) continue;
-    while (animal.readyProduceCount > 0) harvestAnimal(state, animal, null, rng);
+  // Seed existing barns once from saves that used one shared clock.
+  const legacyTimer = state.barnTimer ?? 0;
+  state.barnTimer = 0;
+  for (const island of Object.values(state.islands)) {
+    const level = buildingLevel(island, 'barn_shed');
+    if (!level) {
+      if (island.barnTimer) island.barnTimer = 0;
+      continue;
+    }
+    const period = level === 3 ? 5.6 : 8;
+    const timer = (island.barnTimer ?? legacyTimer) + dt;
+    const cycles = Math.floor((timer + EPSILON) / period);
+    island.barnTimer = Math.max(0, timer - cycles * period);
+    if (!cycles) continue;
+    for (const animal of state.animals) {
+      if (animal.islandId !== island.id) continue;
+      while (animal.readyProduceCount > 0) harvestAnimal(state, animal, null, rng);
+    }
+    if (level < 2) continue;
+    for (const [key, plot] of Object.entries(island.orchardPlots)) {
+      if (plot.readyFruits > 0) harvestOrchard(state, writablePlot(island, key), null, rng, island);
+    }
   }
 }
 
@@ -793,6 +849,7 @@ function beginRaid(state: GameState, mode: PirateDifficultyMode, startAt: number
     difficultyTier,
     combatTimer: 0,
     towerTimer: 0,
+    towerTimers: {},
     lastAttackAt: warningEndsAt,
     lastRaidReport: undefined,
   };
@@ -825,24 +882,49 @@ function nearestTauntingGuard(state: GameState, pirate: PirateUnit) {
   }).sort((left, right) => Math.hypot(left.x - pirate.x, left.z - pirate.z) - Math.hypot(right.x - pirate.x, right.z - pirate.z))[0];
 }
 
+function fireTower(pirates: PirateUnit[], x: number, z: number, level: 1 | 2 | 3, at: number) {
+  const { damage, range, stunMs } = TOWER_STATS[level];
+  // Filter the square firing area first, so a closer pirate just outside cannot mask a corner target.
+  const inRange = pirates.filter(p => Math.abs(p.x - x) <= range && Math.abs(p.z - z) <= range);
+  const target = nearestPirate(inRange, x, z);
+  if (!target) return;
+  damagePirate(target, damage, at);
+  target.stunUntil = Math.max(target.stunUntil, at + stunMs);
+  if (level === 3) {
+    for (const pirate of pirates) {
+      if (pirate !== target && pirate.hp > 0 && Math.hypot(pirate.x - target.x, pirate.z - target.z) <= 1.2 + EPSILON) {
+        damagePirate(pirate, damage / 2, at);
+      }
+    }
+  }
+}
+
 function resolveRaidCombat(state: GameState, activeSeconds: number, activeStartAt: number, rng: () => number) {
   const raid = state.pirateRaid;
   const islandId = raid.targetIslandId;
   if (!islandId || activeSeconds <= 0) return;
   const island = state.islands[islandId];
   let guardTimer = Math.max(0, (raid.combatTimer ?? 0) % 1);
-  let towerTimer = Math.max(0, raid.towerTimer ?? 0);
   let pirateTimer = Math.max(0, (raid.combatTimer ?? 0) % 2);
-  const towerKeys = Object.entries(island.structures).filter(([, structure]) => structure.type === 'watchtower').map(([key]) => key);
-  const steps = Math.ceil(activeSeconds * 5);
+  const towers = Object.entries(island.structures).filter(([, structure]) => structure.type === 'watchtower').map(([key, structure]) => {
+    const [x, z] = key.split(',').map(Number);
+    const level = structure.level ?? 1;
+    const { interval } = TOWER_STATS[level];
+    const savedTimer = raid.towerTimers?.[key] ?? raid.towerTimer ?? 0;
+    const timer = Number.isFinite(savedTimer) ? clamp(savedTimer, 0, interval) : 0;
+    return { key, x: x + 0.5, z: z + 0.5, level, interval, timer };
+  });
   let elapsed = 0;
 
-  for (let stepIndex = 0; stepIndex < steps && alivePirates(state).length > 0; stepIndex += 1) {
-    const step = Math.min(0.2, activeSeconds - elapsed);
-    if (step <= 0) break;
+  while (elapsed + EPSILON < activeSeconds && alivePirates(state).length > 0) {
+    // End a movement step on the actual shot, including after a partial frame.
+    let step = Math.min(0.2, activeSeconds - elapsed, 1 - guardTimer);
+    for (const tower of towers) step = Math.min(step, tower.interval - tower.timer);
     elapsed += step;
     const eventAt = activeStartAt + elapsed * 1000;
     for (const pirate of alivePirates(state)) {
+      const movingSeconds = pirate.stunUntil > 0 ? Math.min(step, (eventAt - pirate.stunUntil) / 1000) : step;
+      if (movingSeconds <= 0) continue;
       const center = island.gridSize / 2;
       const guard = nearestTauntingGuard(state, pirate);
       pirate.targetType = guard ? 'guard' : 'hearth';
@@ -854,7 +936,7 @@ function resolveRaidCombat(state: GameState, activeSeconds: number, activeStartA
       const dz = waypoint[1] - pirate.z;
       const distance = Math.hypot(dx, dz);
       const finalApproach = waypoint[0] === goal[0] && waypoint[1] === goal[1];
-      const travel = Math.min(Math.max(0, distance - (guard && finalApproach ? MELEE_RANGE : 0)), step * 0.8);
+      const travel = Math.min(Math.max(0, distance - (guard && finalApproach ? MELEE_RANGE : 0)), movingSeconds * 0.8);
       if (distance > 0) {
         pirate.x += (dx / distance) * travel;
         pirate.z += (dz / distance) * travel;
@@ -862,10 +944,9 @@ function resolveRaidCombat(state: GameState, activeSeconds: number, activeStartA
     }
 
     guardTimer += step;
-    towerTimer += step;
     pirateTimer += step;
-    while (guardTimer >= 1) {
-      guardTimer -= 1;
+    while (guardTimer + EPSILON >= 1) {
+      guardTimer = Math.max(0, guardTimer - 1);
       const pirates = alivePirates(state);
       if (pirates.length === 0) break;
       for (const guard of state.workers) {
@@ -886,20 +967,14 @@ function resolveRaidCombat(state: GameState, activeSeconds: number, activeStartA
         guard.stamina = Math.max(0, guard.stamina - randomInt(rng, 3, 6));
       }
     }
-    while (towerTimer >= 1.8) {
-      towerTimer -= 1.8;
-      const pirates = alivePirates(state);
-      if (pirates.length === 0) break;
-      for (const key of towerKeys) {
-        const [x, z] = key.split(',').map(Number);
-        const target = nearestPirate(pirates, x + 0.5, z + 0.5);
-        if (!target || Math.abs(target.x - x) > 2.5 || Math.abs(target.z - z) > 2.5) continue;
-        damagePirate(target, 22, eventAt);
-        target.stunUntil = Math.max(target.stunUntil, eventAt + 600);
-      }
+    for (const tower of towers) {
+      tower.timer += step;
+      if (tower.timer + EPSILON < tower.interval) continue;
+      tower.timer = Math.max(0, tower.timer - tower.interval);
+      fireTower(raid.pirates, tower.x, tower.z, tower.level, eventAt);
     }
-    while (pirateTimer >= 2) {
-      pirateTimer -= 2;
+    while (pirateTimer + EPSILON >= 2) {
+      pirateTimer = Math.max(0, pirateTimer - 2);
       if (raid.effectiveMode === 'cozy') continue;
       for (const pirate of alivePirates(state)) {
         if (pirate.stunUntil > eventAt) continue;
@@ -912,8 +987,11 @@ function resolveRaidCombat(state: GameState, activeSeconds: number, activeStartA
       raid.lastAttackAt = eventAt;
     }
   }
-  raid.combatTimer = (raid.combatTimer ?? 0) + activeSeconds;
-  raid.towerTimer = towerTimer;
+  // A hit at 0.9999999999999999s already counted. Resume the next tick at its new period.
+  const total = (raid.combatTimer ?? 0) + activeSeconds;
+  raid.combatTimer = Math.abs(total - Math.round(total)) <= EPSILON ? Math.round(total) : total;
+  raid.towerTimer = 0;
+  raid.towerTimers = Object.fromEntries(towers.map(tower => [tower.key, tower.timer]));
   raid.lastAttackAt = raid.lastAttackAt ?? activeStartAt;
 }
 
@@ -935,6 +1013,7 @@ function candidateDamageTargets(island: IslandState) {
 function damageTargets(state: GameState, islandId: IslandId, requested: number, at: number, rng: () => number) {
   const island = state.islands[islandId];
   let destroyed = 0;
+  let smithyDestroyed = false;
   for (let index = 0; index < requested; index += 1) {
     const candidates = candidateDamageTargets(island);
     if (candidates.length === 0) break;
@@ -951,13 +1030,18 @@ function damageTargets(state: GameState, islandId: IslandId, requested: number, 
       const structure = island.structures[selected.key];
       if (!structure) continue;
       const originalType = structure.type;
+      if (originalType === 'smithy') smithyDestroyed = true;
+      if (originalType === 'barn_shed') island.barnTimer = 0;
       const stump = originalType === 'tree_oak' || originalType === 'tree_palm';
       island.structures[selected.key] = { type: stump ? 'tree_stump_damaged' : 'ruin_damaged', placedAt: at, originalType };
-      island.damagedCells[selected.key] = { originalType, damagedAt: at };
+      island.damagedCells[selected.key] = { originalType, originalLevel: structure.level ?? 1, damagedAt: at };
     }
     destroyed += 1;
   }
   if (destroyed) {
+    if (smithyDestroyed) {
+      for (const worker of state.workers) if (worker.islandId === islandId) syncWorkerLimits(state, worker);
+    }
     const enclosed = getEnclosedCells({ gridSize: island.gridSize, structures: island.structures });
     if (enclosed.length !== island.enclosedCells.length || enclosed.some((cell, index) => cell !== island.enclosedCells[index])) island.enclosedCells = enclosed;
     for (const animal of state.animals.filter(a=>a.islandId===islandId)) animal.inEnclosure=island.enclosedCells.includes(keyOf(Math.floor(animal.x),Math.floor(animal.z)));
@@ -1085,11 +1169,8 @@ function settleRaidMutable(state: GameState, outcome: 'victory' | 'defeated', at
     state.coins += coinsDelta;
     addPlayerXp(state, Math.round(40 * difficulty * multiplier));
     state.stats.piratesDefeated += 1;
-    state.collection = {
-      discovered: state.collection?.discovered ?? [],
-      blueprints: state.collection?.blueprints ?? [],
-      medals: (state.collection?.medals ?? 0) + (mode === 'danger' ? 2 : 1),
-    };
+    state.collection ??= { discovered: [], blueprints: [], medals: 0 };
+    state.collection.medals += mode === 'danger' ? 2 : 1;
     for (const worker of state.workers) {
       if (worker.role === 'guard' && worker.islandId === islandId && (worker.hp ?? getWorkerMaxHp(worker)) > 0) {
         awardWorkerExp(worker, hasEquipment(state, worker, 'captain_hat') ? 1.3 : 1);
@@ -1110,7 +1191,8 @@ function settleRaidMutable(state: GameState, outcome: 'victory' | 'defeated', at
     const stock = Object.keys(state.inventory).filter((item) => item !== 'fertilizer' && state.inventory[item] > 0);
     if (stock.length > 0) {
       const item = stock[Math.floor(randomValue(rng) * stock.length)];
-      state.inventory[item] = Math.max(0, state.inventory[item] - Math.max(1, Math.floor(state.inventory[item] * 0.05)));
+      const lost = Math.max(1, Math.floor(state.inventory[item] * 0.05));
+      Object.assign(state, debitStock(state, { ...state.inventory, [item]: Math.max(0, state.inventory[item] - lost) }));
     }
 
     if (mode === 'cozy') {
@@ -1129,11 +1211,11 @@ function settleRaidMutable(state: GameState, outcome: 'victory' | 'defeated', at
         const baseDamage = randomInt(rng, 15, 25);
         const bossHit = raid.pirates.some((pirate) => pirate.kind === 'boss' && pirate.hp > 0);
         hearthDamage = mode === 'danger' && bossHit ? baseDamage * 2 : baseDamage;
+        if (state.collection?.unlockedPerks?.includes('hearth_blessing')) hearthDamage = Math.round(hearthDamage * 0.8);
         state.survival.hearthHp = Math.max(0, state.survival.hearthHp - hearthDamage);
       }
       killedWorkers = settleDownedGuards(state, islandId, mode, at, rng);
     }
-    if (mode === 'danger') dropEquipment(state, mode, islandId, at, rng);
   }
 
   const currentSurvivalSeconds = Math.max(state.survival.currentSurvivalSeconds, Math.max(0, Math.floor((at - state.survival.islandFoundedAt) / 1000)));
@@ -1147,6 +1229,7 @@ function settleRaidMutable(state: GameState, outcome: 'victory' | 'defeated', at
   state.pirateRaid = {
     ...raid,
     phase: outcome,
+    towerTimer: 0, towerTimers: {},
     pirates: [], shipProgress: 0,
     nextEligibleAt: cooldownAt(mode, at, rng),
     lastRaidReport: { outcome, coinsDelta, destroyedStructures, killedAnimals, killedWorkers, hearthDamage },
@@ -1157,7 +1240,7 @@ function settleRaidMutable(state: GameState, outcome: 'victory' | 'defeated', at
 }
 
 export function settleRaid(state: GameState, outcome: 'victory' | 'defeated', at: number, rng: () => number = Math.random): GameState {
-  if (state.pirateRaid.phase === outcome && state.pirateRaid.lastRaidReport?.outcome === outcome) return state;
+  if (state.pirateRaid.phase === 'victory' || state.pirateRaid.phase === 'defeated') return state;
   const next = cloneState(state);
   settleRaidMutable(next, outcome, at, rng);
   return finishIslands(next, state);
@@ -1197,6 +1280,8 @@ function advanceRaid(state: GameState, dt: number, startAt: number, at: number, 
     current.shipProgress = clamp((at - warningStart) / RAID_WARNING_MS, 0, 1);
     if (at < current.warningEndsAt) return;
     current.phase = 'raiding';
+    current.towerTimers = {};
+    current.towerTimer = 0;
   }
   if (current.phase !== 'raiding') return;
   current.pirates = current.pirates.filter(pirate => pirate.hp > 0 || (pirate.deadAt !== undefined && at - pirate.deadAt < PIRATE_CLEANUP_MS));

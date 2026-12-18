@@ -2,10 +2,12 @@ import { memo, useLayoutEffect, useMemo, useRef } from 'react';
 import { useFrame, type ThreeEvent } from '@react-three/fiber';
 import { BoxGeometry, Object3D, MeshStandardMaterial, type Group, type InstancedMesh } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { canReplaceFence, isFenceBoundary, isFenceGate } from '../engine/enclosure';
 import { loadPixelTexture } from '../engine/textureLoader';
 import { useGameStore } from '../store/useGameStore';
 import type { IslandState } from '../types/game';
 import { CARDINALS, gridToLocal, popScale } from './sceneUtils';
+import { StaticGeometry } from './StaticGeometry';
 
 const shaft = new BoxGeometry(.16, .72, .16).translate(0, .36, 0);
 const cap = new BoxGeometry(.21, .06, .21).translate(0, .74, 0);
@@ -29,16 +31,80 @@ hingeParts.forEach(part => part.dispose());
 const gateMetal = new MeshStandardMaterial({ color: '#bd9550', metalness: .45, roughness: .65 });
 let wood: MeshStandardMaterial | undefined;
 
-interface GateProps {
+const brass = { color: '#ffbf4d', emissive: '#f19821', emissiveIntensity: .32, metalness: .42, roughness: .38 };
+
+function GoldenArch() {
+  return <group name="golden-gate-arch">
+    <StaticGeometry cacheKey="golden-arch">
+      {[-.46, .46].map(x => <group key={x} position={[x, 0, 0]}>
+        {[.12, .88, 1.02].map(y => <mesh key={y} position={[0, y, 0]}>
+          <boxGeometry args={[.17, .065, .2]} /><meshStandardMaterial {...brass} />
+        </mesh>)}
+        <mesh position={[0, 1.1, 0]}><octahedronGeometry args={[.105]} /><meshStandardMaterial {...brass} /></mesh>
+      </group>)}
+      {[.28, .43].map(rise => <mesh key={rise} position={[0, 1, 0]} scale={[1, rise / .46, 1]}>
+        <torusGeometry args={[.46, .024, 6, 20, Math.PI]} /><meshStandardMaterial {...brass} />
+      </mesh>)}
+      <mesh position={[0, 1.38, 0]} scale={[1, 1.35, .65]}><octahedronGeometry args={[.13]} /><meshStandardMaterial {...brass} /></mesh>
+    </StaticGeometry>
+  </group>;
+}
+
+function GoldenLeaf() {
+  return <StaticGeometry cacheKey="golden-leaf">
+    {[0, 1, 2].map(i => <mesh key={i} position={[.067 + i * .131, .455 + i * .028, 0]} castShadow>
+      <boxGeometry args={[.125, .65 + i * .056, .082]} /><meshStandardMaterial map={wood?.map} color="#a56840" />
+    </mesh>)}
+    {[.2, .65].map(y => <mesh key={y} position={[.145, y, 0]}>
+      <boxGeometry args={[.29, .05, .106]} /><meshStandardMaterial {...brass} />
+    </mesh>)}
+    <mesh position={[.2, .835, 0]} rotation={[0, 0, .29]}><boxGeometry args={[.41, .058, .11]} /><meshStandardMaterial {...brass} /></mesh>
+    <mesh position={[.354, .47, 0]}><boxGeometry args={[.045, .79, .108]} /><meshStandardMaterial {...brass} /></mesh>
+    <mesh position={[.293, .456, 0]}><octahedronGeometry args={[.09]} /><meshStandardMaterial {...brass} /></mesh>
+  </StaticGeometry>;
+}
+
+interface FenceProps {
   island: IslandState;
+  onHover?: (cell: [number, number] | null) => void;
+}
+
+function hoverBarrier({ island, onHover }: FenceProps, key: string, event: ThreeEvent<PointerEvent>) {
+  const store = useGameStore.getState();
+  if (store.activeIslandId !== island.id || store.toolMode !== 'build' || !isFenceGate(store.selectedBuildItem ?? undefined)) return;
+  event.stopPropagation();
+  const [gx, gz] = key.split(',').map(Number);
+  onHover?.([gx, gz]);
+}
+
+function clickBarrier(island: IslandState, key: string, event: ThreeEvent<MouseEvent>) {
+  const store = useGameStore.getState();
+  if (event.delta > 5 || store.activeIslandId !== island.id) return;
+  const [gx, gz] = key.split(',').map(Number);
+  if (store.toolMode === 'demolish') {
+    event.stopPropagation();
+    store.demolishStructure(gx, gz);
+  } else if (store.toolMode === 'build' && store.selectedBuildItem && isFenceGate(store.selectedBuildItem)) {
+    event.stopPropagation();
+    if (canReplaceFence(store.selectedBuildItem, island.structures[key]?.type)) store.placeStructure(gx, gz);
+  } else if (store.toolMode === 'interact') {
+    event.stopPropagation();
+    store.selectStructure({ islandId: island.id, key });
+  }
+}
+
+interface GateProps extends FenceProps {
   cellKey: string;
   placedAt: number;
   rotation: number;
 }
 
-const WoodenGate = memo(function WoodenGate({ island, cellKey, placedAt, rotation }: GateProps) {
+const WoodenGate = memo(function WoodenGate({ island, cellKey, placedAt, rotation, onHover }: GateProps) {
+  const type = island.structures[cellKey].type;
+  const golden = type === 'deco_golden_gate';
   const frame = useRef<Group>(null);
   const hinge = useRef<Group>(null);
+  const otherHinge = useRef<Group>(null);
   const openingDirection = useRef(1);
   const [gx, gz] = cellKey.split(',').map(Number);
   const position = gridToLocal(gx + .5, gz + .5, island.gridSize, island.id);
@@ -64,35 +130,29 @@ const WoodenGate = memo(function WoodenGate({ island, cellKey, placedAt, rotatio
     const target = nearest ? openingDirection.current * Math.PI * 85 / 180 : 0;
     hinge.current.rotation.y += (target - hinge.current.rotation.y) * (1 - Math.exp(-delta / .12));
     if (Math.abs(target - hinge.current.rotation.y) < .0001) hinge.current.rotation.y = target;
+    if (otherHinge.current) otherHinge.current.rotation.y = -hinge.current.rotation.y;
     frame.current.userData.open = Boolean(nearest);
     frame.current.userData.angle = hinge.current.rotation.y;
   });
-  const click = (event: ThreeEvent<MouseEvent>) => {
-    const store = useGameStore.getState();
-    if (store.activeIslandId !== island.id) return;
-    if (store.toolMode === 'demolish') {
-      event.stopPropagation();
-      store.demolishStructure(gx, gz);
-    } else if (store.toolMode === 'interact') {
-      event.stopPropagation();
-      store.selectStructure({ islandId: island.id, key: cellKey });
-    }
-  };
   return <group ref={frame} name={'fence-gate-' + island.id + '-' + cellKey} position={[position[0], .72, position[2]]}
-    rotation={[0, rotation, 0]} userData={{ propType: 'fence_gate' }} dispose={null} onClick={click}>
+    rotation={[0, rotation, 0]} userData={{ propType: type }} dispose={null} onClick={event => clickBarrier(island, cellKey, event)}
+    onPointerMove={event => hoverBarrier({ island, onHover }, cellKey, event)} onPointerOut={() => onHover?.(null)}>
     <mesh geometry={gateFrameGeometry} material={wood} castShadow receiveShadow />
-    <mesh geometry={gateHingeGeometry} material={gateMetal} />
+    {golden ? <GoldenArch /> : <mesh geometry={gateHingeGeometry} material={gateMetal} />}
     <group ref={hinge} name={'gate-leaf-' + cellKey} position={[-.4, 0, 0]}>
-      <mesh geometry={gateLeafGeometry} material={wood} castShadow receiveShadow />
+      {golden ? <GoldenLeaf /> : <mesh geometry={gateLeafGeometry} material={wood} castShadow receiveShadow />}
     </group>
+    {golden && <group ref={otherHinge} name={'golden-gate-right-leaf-' + cellKey} position={[.4, 0, 0]}>
+      <group rotation={[0, Math.PI, 0]}><GoldenLeaf /></group>
+    </group>}
   </group>;
 });
 
-export const WoodenFenceSystem = memo(function WoodenFenceSystem({ island }: { island: IslandState }) {
+export const WoodenFenceSystem = memo(function WoodenFenceSystem({ island, onHover }: FenceProps) {
   wood ??= new MeshStandardMaterial({ map: loadPixelTexture('/assets/textures/tile_wood_plank.png', [1, .5]), color: '#f6e5ce', roughness: .92 });
   const posts = useRef<InstancedMesh>(null), rails = useRef<InstancedMesh>(null);
   const data = useMemo(() => {
-    const barriers = Object.entries(island.structures).filter(([, item]) => item.type === 'fence' || item.type === 'fence_gate');
+    const barriers = Object.entries(island.structures).filter(([, item]) => isFenceBoundary(item.type));
     const fences = barriers.filter(([, item]) => item.type === 'fence');
     const keys = new Set(barriers.map(([key]) => key));
     const beams = fences.flatMap(([key, fence]) => {
@@ -100,7 +160,7 @@ export const WoodenFenceSystem = memo(function WoodenFenceSystem({ island }: { i
       const neighbors = CARDINALS.filter(([dx, dz]) => keys.has((gx + dx) + ',' + (gz + dz)));
       return (neighbors.length ? neighbors : [[1, 0]]).flatMap(([dx, dz]) => [.25, .51].map(y => ({ key, fence, gx, gz, dx, dz, y })));
     });
-    const gates = barriers.filter(([, item]) => item.type === 'fence_gate').map(([key, item]) => {
+    const gates = barriers.filter(([, item]) => isFenceGate(item.type)).map(([key, item]) => {
       const [gx, gz] = key.split(',').map(Number);
       const horizontal = keys.has((gx - 1) + ',' + gz) || keys.has((gx + 1) + ',' + gz);
       const vertical = keys.has(gx + ',' + (gz - 1)) || keys.has(gx + ',' + (gz + 1));
@@ -131,25 +191,21 @@ export const WoodenFenceSystem = memo(function WoodenFenceSystem({ island }: { i
   };
   useLayoutEffect(update, [data, island.id, island.gridSize]);
   useFrame(() => { if (data.animating) update(); });
-  const click = (instanceId: number | undefined, rail: boolean, event: ThreeEvent<MouseEvent>) => {
-    const store = useGameStore.getState();
-    if (instanceId === undefined || store.activeIslandId !== island.id) return;
-    const key = rail ? data.beams[instanceId].key : data.fences[instanceId][0];
-    const [gx, gz] = key.split(',').map(Number);
-    if (store.toolMode === 'demolish') {
-      event.stopPropagation();
-      store.demolishStructure(gx, gz);
-    } else if (store.toolMode === 'build' && store.selectedBuildItem === 'fence_gate') {
-      event.stopPropagation();
-      store.placeStructure(gx, gz);
-    }
-  };
+  const handlers = (keyAt: (index: number) => string) => ({
+    onClick(event: ThreeEvent<MouseEvent>) {
+      if (event.instanceId !== undefined) clickBarrier(island, keyAt(event.instanceId), event);
+    },
+    onPointerMove(event: ThreeEvent<PointerEvent>) {
+      if (event.instanceId !== undefined) hoverBarrier({ island, onHover }, keyAt(event.instanceId), event);
+    },
+    onPointerOut: () => onHover?.(null),
+  });
   if (!data.fences.length && !data.gates.length) return null;
   return <group name={'fence-batches-' + island.id} dispose={null}>
     {!!data.fences.length && <>
-      <instancedMesh name="fence-posts" ref={posts} args={[postGeometry, wood, data.fences.length]} castShadow receiveShadow onClick={event => click(event.instanceId, false, event)} />
-      <instancedMesh name="fence-rails" ref={rails} args={[beamGeometry, wood, data.beams.length]} receiveShadow onClick={event => click(event.instanceId, true, event)} />
+      <instancedMesh name="fence-posts" ref={posts} args={[postGeometry, wood, data.fences.length]} castShadow receiveShadow {...handlers(i => data.fences[i][0])} />
+      <instancedMesh name="fence-rails" ref={rails} args={[beamGeometry, wood, data.beams.length]} receiveShadow {...handlers(i => data.beams[i].key)} />
     </>}
-    {data.gates.map(gate => <WoodenGate key={gate.key} island={island} cellKey={gate.key} placedAt={gate.item.placedAt} rotation={gate.rotation} />)}
+    {data.gates.map(gate => <WoodenGate key={gate.key} island={island} cellKey={gate.key} placedAt={gate.item.placedAt} rotation={gate.rotation} onHover={onHover} />)}
   </group>;
-}, (a, b) => a.island.id === b.island.id && a.island.gridSize === b.island.gridSize && a.island.structures === b.island.structures);
+}, (a, b) => a.onHover === b.onHover && a.island.id === b.island.id && a.island.gridSize === b.island.gridSize && a.island.structures === b.island.structures);

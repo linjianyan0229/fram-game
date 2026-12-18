@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { MessageCircle, UserPlus } from 'lucide-react';
+import { MessageCircle, UserPlus, UserRound } from 'lucide-react';
 import { type AvatarId, type MarketCategory, type PlayerProfile } from '../../../shared/protocol';
 import { ASSETS } from '../../config/assets';
 import { EQUIPMENT_CONFIG } from '../../config/gameConfig';
-import { ITEM_NAMES, ITEM_PRICES } from '../../engine/items';
+import { ITEM_NAMES } from '../../engine/items';
 import { sendFriendRequest } from '../../engine/onlineApi';
 import { useGameStore } from '../../store/useGameStore';
 import type { MarketIdentity } from '../../types/game';
@@ -23,12 +23,7 @@ export const marketCategories: Array<{ id: MarketCategory | ''; label: string }>
   { id: '', label: '全部' }, { id: 'produce', label: '畜牧产物' }, { id: 'fruit', label: '水果' },
   { id: 'golden', label: '黄金产物' }, { id: 'equipment', label: '装备' },
 ];
-export const marketBasePrices: Record<string, number> = {
-  ...ITEM_PRICES,
-  ...Object.fromEntries(Object.entries(EQUIPMENT_CONFIG).map(([id, item]) => [id, item.price])),
-  // The market rails use server valuation, including these three catalog overrides.
-  fertilizer: 20, spirit_can: 800, pirate_cutlass: 900,
-};
+export { marketBasePrices, marketPriceRange } from '../../../shared/market';
 export const itemName = (id: string) => (ITEM_NAMES as Record<string, string>)[id] ?? EQUIPMENT_CONFIG[id]?.name ?? id;
 export const categoryFor = (id: string): MarketCategory => {
   if (EQUIPMENT_CONFIG[id]) return 'equipment';
@@ -43,9 +38,11 @@ export const elapsed = (seconds: number) => {
   return `${Math.floor(value / 60)}分`;
 };
 
-export function PlayerAvatar({ name = '', avatarId, size = 42 }: { name?: string; avatarId?: string; size?: number }) {
+export function PlayerAvatar({ name = '', avatarId, size = 42, loading = false }: { name?: string; avatarId?: string; size?: number; loading?: boolean }) {
   const image = avatarIcons[avatarId as AvatarId] ?? avatarIcons.merchant_captain;
-  return <span className="p4-avatar" style={{ width: size, height: size }}><PixelImage src={image} alt={name} size={size - 8} /></span>;
+  return <span className="p4-avatar" style={{ width: size, height: size }}>
+    {loading ? <UserRound aria-label="正在加载岛主头像" color="#22546a" size={24} /> : <PixelImage src={image} alt={name} size={size - 8} />}
+  </span>;
 }
 
 export function PlayerMenu({ player, identity, children }: {

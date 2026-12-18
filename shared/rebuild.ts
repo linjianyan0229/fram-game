@@ -8,14 +8,16 @@ export function rebuildWorld(state: Partial<GameState>, at: number): Partial<Gam
     id, unlocked: id === 'island_meadow', tier: 1, gridSize: ISLAND_CONFIG[id].gridSize,
     structures: {}, enclosedCells: [], orchardPlots: {}, manureDrops: [], damagedCells: {}, memorials: [], securityRating: 0,
   }])) as unknown as Record<IslandId, IslandState>;
+  const collection = collectionFor(state);
+  const hearthMaxHp = collection.unlockedPerks?.includes('hearth_blessing') ? 250 : 200;
   return {
     coins: 500, islands, animals: [], workers: [], inventory: { wool: 0, milk: 0 }, barnInventory: { wool: 0, milk: 0 }, barnTimer: 0,
-    bondPremiumInventory: {},
-    collection: collectionFor(state),
+    bondPremiumInventory: {}, barnPremiumInventory: {},
+    collection,
     equipmentBag: (state.equipmentBag ?? []).map((item) => ({ ...item, equippedByWorkerId: null })),
     activeIslandId: 'island_meadow', cameraFocusTarget: [0, 0, 0], selectedAnimalId: null, selectedStructure: null,
     selectedOrchardKey: null, selectedBuildItem: null, selectedSpecies: null, herdAnimalId: null, toolMode: 'interact',
-    survival: { islandFoundedAt: at, hearthHp: 200, hearthMaxHp: 200, currentSurvivalSeconds: 0,
+    survival: { islandFoundedAt: at, hearthHp: hearthMaxHp, hearthMaxHp, currentSurvivalSeconds: 0,
       bestSurvivalSeconds: Math.max(state.survival?.bestSurvivalSeconds ?? 0, state.survival?.currentSurvivalSeconds ?? 0),
       fallsCount: (state.survival?.fallsCount ?? 0) + 1, fallen: false },
     pirateRaid: { phase: 'peace', effectiveMode: state.playMode === 'online' ? 'cozy' : state.offlinePirateMode ?? 'cozy',

@@ -26,6 +26,122 @@ beforeEach(() => {
 });
 after(() => { globalThis.fetch = originalFetch; Reflect.deleteProperty(globalThis, 'localStorage'); });
 
+function startSession() {
+  store.setState({ coins: 1234 });
+  api.persistOnlineIdentity(identity);
+  api.applyCloudSave(identity, cloud(600));
+  store.setState({ onlineConnected: true });
+}
+
+function assertReturnedToLocal(login: boolean) {
+  const state = store.getState();
+  assert.equal(values.has('create-world-online-auth-v1'), false);
+  assert.equal(values.get('create-world-last-play-mode'), 'offline');
+  assert.equal(state.playMode, 'offline');
+  assert.equal(state.marketIdentity, null);
+  assert.equal(state.onlineConnected, false);
+  assert.equal(state.onlineBusy, false);
+  assert.equal(state.coins, 1234);
+  assert.equal(state.activeModal, login ? 'online' : null);
+}
+
+const playerMissing = () => Response.json({ error: { code: 'PLAYER_NOT_FOUND', message: 'player was not found' } }, { status: 404 });
+
+for (const failure of ['401', '404', 'offline']) {
+  test('sign-out restores the offline snapshot despite a failed cloud sync: ' + failure, async () => {
+    startSession();
+    const requests: string[] = [];
+    globalThis.fetch = async (url, init) => {
+      requests.push(init?.method + ' ' + url);
+      if (failure === 'offline') throw new TypeError('Failed to fetch');
+      return failure === '401' ? new Response(null, { status: 401 }) : playerMissing();
+    };
+    await api.signOutOnline(identity);
+    assert.deepEqual(requests, ['PUT /api/save/sync']);
+    assertReturnedToLocal(false);
+    const toast = store.getState().toasts.at(-1)!;
+    assert.equal(toast.tone, 'warning');
+    assert.match(toast.message, /云端同步失败.*返回本机存档/);
+    const pending = JSON.parse(values.get('create-world-online-pending-v1:' + identity.id)!);
+    assert.equal(pending.state.coins, 600);
+    assert.equal(pending.state.marketIdentity, null);
+  });
+}
+
+test('sign-out cancels a stalled cloud sync and drains the queue', async t => {
+  startSession();
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  let started!: () => void;
+  const syncing = new Promise<void>(resolve => { started = resolve; });
+  globalThis.fetch = async (_, init) => new Promise<Response>((_, reject) => {
+    init!.signal!.addEventListener('abort', reject);
+    started();
+  });
+  const leaving = api.signOutOnline(identity);
+  await syncing;
+  t.mock.timers.tick(5000);
+  await leaving;
+  assertReturnedToLocal(false);
+  assert.match(store.getState().toasts.at(-1)!.message, /强制退出/);
+});
+
+test('successful sign-out syncs once and closes the hall without a warning', async () => {
+  startSession();
+  let synced = 0;
+  globalThis.fetch = async () => { synced++; return Response.json(cloud(600)); };
+  await Promise.all([api.signOutOnline(identity), api.signOutOnline(identity)]);
+  assert.equal(synced, 1);
+  assertReturnedToLocal(false);
+  assert.equal(store.getState().toasts.at(-1)!.tone, 'success');
+  assert.equal(values.has('create-world-online-pending-v1:' + identity.id), false);
+});
+
+test('401 loading a cached cloud save clears credentials before any cloud state was applied', async () => {
+  store.setState({ coins: 1234 });
+  api.persistOnlineIdentity(identity);
+  store.getState().setPlayMode('online');
+  globalThis.fetch = async () => new Response('Unauthorized', { status: 401 });
+  await assert.rejects(api.refreshOnlineSave(identity), { status: 401 });
+  assertReturnedToLocal(true);
+  assert.match(store.getState().toasts.at(-1)!.message, /重新登录/);
+});
+
+test('a missing own profile opens login, while a missing friend or transient error keeps the session', async () => {
+  startSession();
+  globalThis.fetch = async () => new Response('unavailable', { status: 503 });
+  await assert.rejects(api.getOnlineProfile(identity), { status: 503 });
+  globalThis.fetch = async () => playerMissing();
+  await assert.rejects(api.sendFriendRequest(identity, 'deleted-peer'), { code: 'PLAYER_NOT_FOUND' });
+  assert.deepEqual(api.readOnlineIdentity(), identity);
+  assert.equal(store.getState().playMode, 'online');
+  await assert.rejects(api.getOnlineProfile(identity), { code: 'PLAYER_NOT_FOUND' });
+  assertReturnedToLocal(true);
+});
+
+test('a late profile failure cannot log out the same player after reauthentication', async () => {
+  startSession();
+  let resolve!: (value: Response) => void;
+  globalThis.fetch = async () => new Promise<Response>(done => { resolve = done; });
+  const profile = api.getOnlineProfile(identity);
+  const fresh = { ...identity, token: 'next-session' };
+  api.persistOnlineIdentity(fresh);
+  api.applyCloudSave(fresh, cloud(700));
+  resolve(playerMissing());
+  await assert.rejects(profile, { status: 404 });
+  assert.deepEqual(api.readOnlineIdentity(), fresh);
+  assert.deepEqual(store.getState().marketIdentity, fresh);
+  assert.equal(store.getState().coins, 700);
+  store.getState().restoreOfflineSave();
+});
+
+test('signing in never persists a token rejected by the first cloud load', async () => {
+  globalThis.fetch = async url => url === '/api/auth/login'
+    ? Response.json({ player: identity, token: identity.token }) : playerMissing();
+  await assert.rejects(api.authenticateOnline(identity.username, 'test-only', '', false), { status: 404 });
+  assert.equal(api.readOnlineIdentity(), null);
+  assert.equal(store.getState().playMode, 'offline');
+});
+
 test('opening the independent online hall keeps offline progress and never requests social unread data', async () => {
   let requests = 0;
   globalThis.fetch = async () => { requests++; throw new Error('offline must not request'); };

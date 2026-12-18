@@ -2,6 +2,7 @@ import { islandCapacity } from '../../engine/progression';
 import { ASSETS } from '../../config/assets';
 import { BUILD_CONFIG, ISLAND_CONFIG, ORCHARD_CONFIG, SPECIES_CONFIG } from '../../config/gameConfig';
 import { ITEM_NAMES } from '../../engine/items';
+import { canReplaceFence, isFenceGate } from '../../engine/enclosure';
 import { useGameStore } from '../../store/useGameStore';
 import type { Species } from '../../types/game';
 import { buildDescriptions, buildItems, Coin, duration, PixelImage } from './uiShared';
@@ -9,6 +10,7 @@ import { buildDescriptions, buildItems, Coin, duration, PixelImage } from './uiS
 export function BuildSubPalette() {
   const mode = useGameStore((state) => state.toolMode);
   const selected = useGameStore((state) => state.selectedBuildItem);
+  const perks = useGameStore((state) => state.collection?.unlockedPerks);
   const selectedSpecies = useGameStore((state) => state.selectedSpecies);
   const level = useGameStore((state) => state.level);
   const coins = useGameStore((state) => state.coins);
@@ -26,14 +28,26 @@ export function BuildSubPalette() {
       {mode !== 'build' && <div className="palette-mode-switch" role="group" aria-label="畜牧与果园切换"><button type="button" aria-pressed={mode === 'livestock'} onClick={() => useGameStore.getState().setMode('livestock')}>畜牧</button><button type="button" aria-pressed={mode === 'orchard'} onClick={() => useGameStore.getState().setMode('orchard')}>果园</button></div>}
       <div className="palette-scroll">
         {mode === 'build' ? buildItems.map((key) => {
+          if (key.startsWith('deco_') && !perks?.includes(key)) return null;
           const config = BUILD_CONFIG[key];
-          const canReplaceFence = key === 'fence_gate' && Object.entries(island.structures).some(([cell, item]) => item.type === 'fence' && !island.damagedCells[cell]);
-          const minimumPrice = canReplaceFence ? config.price - BUILD_CONFIG.fence.refund : config.price;
+          let minimumPrice = config.price;
+          let replacement = '';
+          if (isFenceGate(key)) {
+            for (const [cell, { type }] of Object.entries(island.structures)) {
+              if (!island.damagedCells[cell] && canReplaceFence(key, type)) {
+                minimumPrice = Math.min(minimumPrice, config.price - BUILD_CONFIG[type].refund);
+              }
+            }
+            const fenceCost = config.price - BUILD_CONFIG.fence.refund;
+            replacement = key === 'deco_golden_gate'
+              ? '换栅栏 ' + fenceCost + ' 金 · 木门 ' + (config.price - BUILD_CONFIG.fence_gate.refund) + ' 金'
+              : '替换木栅栏 ' + fenceCost + ' 金币';
+          }
           const reason = level < config.level ? 'Lv.' + config.level + ' 解锁' : key === 'barn_shed' && hasBarn ? '本岛已有谷仓' : coins < minimumPrice ? '金币不足' : '';
-          const instruction = key === 'fence_gate' ? '点击空地建门，点击已有木栅栏花 20 金币替换' : '选择后点击岛上空地放置';
+          const instruction = replacement ? '点击空地建门，或点击原设施替换（' + replacement + '）' : '选择后点击岛上空地放置';
           return <button key={key} type="button" className={'palette-item' + (selected === key ? ' selected' : '') + (reason ? ' locked' : '')} disabled={!!reason && selected !== key} aria-pressed={selected === key} title={config.name + '：' + buildDescriptions[key] + '；' + (reason || instruction)} onClick={() => useGameStore.getState().selectBuildItem(selected === key ? null : key)}>
             <PixelImage src={config.icon} size={43} />
-            <span className="palette-copy"><strong>{config.name}</strong><small>{reason || buildDescriptions[key]}</small><small>{selected === key ? instruction : key === 'fence_gate' ? '替换木栅栏 20 金币' : '建造 +' + config.xp + ' XP'}</small></span>
+            <span className="palette-copy"><strong>{config.name}</strong><small>{reason || buildDescriptions[key]}</small><small>{replacement || (selected === key ? instruction : '建造 +' + config.xp + ' XP')}</small></span>
             <Coin value={config.price} />
           </button>;
         }) : mode === 'orchard' ? (Object.keys(ORCHARD_CONFIG) as Array<keyof typeof ORCHARD_CONFIG>).map((key) => {

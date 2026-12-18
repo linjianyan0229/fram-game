@@ -584,6 +584,10 @@
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
 }
+/* Clear the 78px dock, 14px gap and 140px maximum palette, including the safe area. */
+:is(.p4-mini-chat, .p4-dock-bubble)[data-palette-open="true"] {
+  bottom: calc(max(16px, env(safe-area-inset-bottom)) + 78px + 14px + 140px + 12px);
+}
 .p4-mini-chat > header { min-height: 28px; }
 .p4-mini-chat > header strong { color: #fff1ce; font-size: 13px; letter-spacing: .01em; }
 .p4-mini-chat > header strong svg { color: #f1c45c; }

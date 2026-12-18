@@ -136,7 +136,7 @@ try {
   }
   await seller.getByRole('tab',{name:'现持金币',exact:true}).click();
   await seller.waitForTimeout(250);
-  assert.match((await seller.locator('.p4-podium-card,.p4-board-row').first().innerText()),/晨曦岛主/);
+  assert.match(await seller.locator('.p4-podium-card.place-1').innerText(), /晨曦岛主/);
   report.boardUI=boardUI;
   // Server time, rather than browser Date.now, controls pirate stage and rank.
   report.stages = [];
@@ -198,6 +198,35 @@ try {
   await buyer.screenshot({path:'artifacts/browser-online-buyer.png',fullPage:true});
   events.seller=await seller.evaluate(()=>(window as any).__marketEvents);
   events.buyer=await buyer.evaluate(()=>(window as any).__marketEvents);
+  // Account failures must always leave the original local island playable.
+  async function assertOffline(page: Page, login: boolean) {
+    await page.waitForFunction(() => (window as any).__store.getState().playMode === 'offline');
+    assert.equal(await page.evaluate(() => localStorage.getItem('create-world-online-auth-v1')), null);
+    assert.equal((await data(page)).coins, 1234);
+    await page.locator('.p4-mini-chat, .p4-dock-bubble').waitFor({ state: 'detached' });
+    if (login) {
+      await page.getByRole('button', { name: '登录并载入云档' }).waitFor();
+      await page.locator('.p4-auth-card [role=alert]').filter({ hasText: '请重新登录' }).waitFor();
+    } else {
+      await page.getByRole('dialog').waitFor({ state: 'detached' });
+      await page.getByText(/云端同步失败，已强制退出联机/).waitFor();
+    }
+  }
+  await seller.getByRole('tab', { name: '账号与云档' }).click();
+  await seller.route('**/api/save/sync', route => route.fulfill({ status: 401, json: { error: { code: 'AUTH_REQUIRED' } } }));
+  await seller.getByRole('button', { name: '退出联机并返回单机' }).click();
+  await assertOffline(seller, false);
+  await buyer.route('**/api/account/profile', route => route.fulfill({ status: 404, json: { error: { code: 'PLAYER_NOT_FOUND' } } }));
+  await buyer.getByRole('tab', { name: '账号与云档' }).click();
+  await assertOffline(buyer, true);
+  await seller.evaluate(() => {
+    localStorage.setItem('create-world-online-auth-v1', JSON.stringify({ id: 'expired-player', token: 'expired-test-session' }));
+    localStorage.setItem('create-world-last-play-mode', 'online');
+  });
+  await seller.reload({ waitUntil: 'networkidle' });
+  await attach(seller);
+  await assertOffline(seller, true);
+  report.sessionRecovery = { sync401: true, profile404: true, expiredOnStartup: true };
   report.events=events;report.expectedNetworkErrors=expectedNetworkErrors;report.consoleErrors=errors;report.assetErrors=badAssets;
   assert.equal(errors.length,0,errors.join('\n'));assert.equal(badAssets.length,0,badAssets.join('\n'));
   await writeFile('artifacts/browser-online-report.json',JSON.stringify(report,null,2));

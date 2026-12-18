@@ -1,4 +1,5 @@
-import { memo, useEffect, useMemo, useRef } from 'react';
+import { memo, useEffect, useMemo, useRef, type ReactNode } from 'react';
+import { Billboard } from '@react-three/drei';
 import { StaticGeometry } from './StaticGeometry';
 import { useGameStore } from '../store/useGameStore';
 import { RENDER_QUALITY } from '../config/renderQuality';
@@ -6,12 +7,15 @@ import { useFrame } from '@react-three/fiber';
 import type { ThreeEvent } from '@react-three/fiber';
 import * as THREE from 'three';
 import { ASSETS } from '../config/assets';
+import type { CoreBuilding } from '../config/gameConfig';
+import type { StructureState } from '../types/game';
 import { loadPixelTexture } from '../engine/textureLoader';
 import { NO_RAYCAST } from './sceneUtils';
 
-export type Building3DType = 'barn_shed' | 'smithy' | 'watchtower' | 'hay_trough';
+export type Building3DType = CoreBuilding | 'hay_trough' | 'deco_lighthouse_mini';
 type Click = (event: ThreeEvent<MouseEvent>) => void;
 type Vec3 = [number, number, number];
+type BuildingProps = { level?: StructureState['level']; onClick?: Click };
 
 // These three files are present in Batch 1 / Batch 3; never request pending Tier 2 art.
 export const BUILDING_TEXTURE_PATHS = {
@@ -67,9 +71,58 @@ function WarmWindow({ name, at, rotation = [0, 0, 0] }: { name: string; at: Vec3
   </group>;
 }
 
-export const Barn3D = memo(function Barn3D({ onClick }: { onClick?: Click }) {
+// Shared vertex alpha keeps the lantern and star visible even with dynamic lights off.
+const glowPlane = new THREE.PlaneGeometry(1, 1, 12, 12);
+const vertices = glowPlane.attributes.position;
+const glowColors = new Float32Array(vertices.count * 4);
+for (let i = 0; i < vertices.count; i++) {
+  const r = 2 * Math.hypot(vertices.getX(i), vertices.getY(i));
+  glowColors.set([1, 1, 1, Math.max(0, 1 - r) ** 2], 4 * i);
+}
+glowPlane.setAttribute('color', new THREE.BufferAttribute(glowColors, 4));
+const glowMaterial = new THREE.MeshBasicMaterial({ color: '#ffc353', vertexColors: true, transparent: true,
+  depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
+
+function WarmGlow({ name, size, offset = 0 }: { name: string; size: number; offset?: number }) {
+  return <mesh name={name} geometry={glowPlane} material={glowMaterial} position={[0, 0, offset]}
+    scale={size} dispose={null} raycast={NO_RAYCAST} />;
+}
+
+const star = new THREE.Shape(Array.from({ length: 10 }, (_, i) => {
+  const angle = i * Math.PI / 5;
+  const radius = i % 2 ? .1 : .21;
+  return new THREE.Vector2(Math.sin(angle) * radius, Math.cos(angle) * radius);
+}));
+const badgeHeight: Record<CoreBuilding, number> = { barn_shed: 2.43, smithy: 2.51, watchtower: 3.06 };
+
+function CoreModel({ type, level = 1, onClick, children }: BuildingProps & { type: CoreBuilding; children: ReactNode }) {
+  const max = level === 3;
+  return <group name={'building-' + type + '-3d'} scale={max ? 1.08 : level === 2 ? 1.04 : 1}
+    userData={{ phase3: true, renderKind: 'compound-3d', buildingType: type, level }} onClick={onClick}>
+    {children}
+    {level > 1 && <Billboard position={[0, badgeHeight[type], 0]}>
+      <group name={'upgrade-badge-' + type + '-lv' + level} userData={{ level, buildingType: type }}>
+        {max && <WarmGlow name="upgrade-star-halo" size={1.65} />}
+        <StaticGeometry cacheKey={max ? 'upgrade-gold' : 'upgrade-silver'} basic>
+          <mesh position={[0, 0, .005]}><circleGeometry args={[.277, 6, Math.PI / 2]} /><meshBasicMaterial color="#673f29" /></mesh>
+          <mesh position={[0, 0, .01]}><circleGeometry args={[.253, 6, Math.PI / 2]} /><meshBasicMaterial color={max ? '#ffce50' : '#deaa7e'} /></mesh>
+          <mesh position={[0, 0, .015]}><circleGeometry args={[.21, 6, Math.PI / 2]} /><meshBasicMaterial color={max ? '#a55416' : '#265360'} /></mesh>
+          {max ? <mesh position={[0, 0, .02]}><shapeGeometry args={[star]} /><meshBasicMaterial color="#fff5a1" /></mesh>
+            : [-1, 1].flatMap(side => [-.065, .04].map(y => <mesh key={side + ',' + y} position={[side * .061, y, .02]} rotation={[0, 0, -side * .52]}>
+              <planeGeometry args={[.16, .06]} /><meshBasicMaterial color="#e0f7ff" />
+            </mesh>))}
+          {max && [-1, 1].map(side => <mesh key={side} position={[side * .34, side * .085, .02]} scale={[.19, .32, 1]}>
+            <shapeGeometry args={[star]} /><meshBasicMaterial color="#ffed93" />
+          </mesh>)}
+        </StaticGeometry>
+      </group>
+    </Billboard>}
+  </group>;
+}
+
+export const Barn3D = memo(function Barn3D(props: BuildingProps) {
   const { wood, roof, stone } = useBuildingTextures();
-  return <group name="building-barn_shed-3d" userData={{ phase3: true, renderKind: 'compound-3d', buildingType: 'barn_shed' }} onClick={onClick}>
+  return <CoreModel type="barn_shed" {...props}>
     <StaticGeometry cacheKey="barn">
     <Block name="barn-foundation" at={[0, 0.07, 0]} size={[1.65, 0.14, 1.4]} map={stone} />
     <Block name="barn-timber-walls" at={[0, 0.72, 0]} size={[1.5, 1.2, 1.24]} map={wood} color="#bd8a61" />
@@ -82,7 +135,7 @@ export const Barn3D = memo(function Barn3D({ onClick }: { onClick?: Click }) {
     <WarmWindow name="barn-window-right" at={[0.77, 0.92, 0]} rotation={[0, Math.PI / 2, 0]} />
     <WarmWindow name="barn-window-back" at={[0, 0.91, -0.64]} rotation={[0, Math.PI, 0]} />
     </StaticGeometry>
-  </group>;
+  </CoreModel>;
 });
 
 function ForgeFire() {
@@ -109,9 +162,9 @@ function ForgeFire() {
   </group>;
 }
 
-export const Smithy3D = memo(function Smithy3D({ onClick }: { onClick?: Click }) {
+export const Smithy3D = memo(function Smithy3D(props: BuildingProps) {
   const { wood, roof, stone } = useBuildingTextures();
-  return <group name="building-smithy-3d" userData={{ phase3: true, renderKind: 'compound-3d', buildingType: 'smithy' }} onClick={onClick}>
+  return <CoreModel type="smithy" {...props}>
     <StaticGeometry cacheKey="smithy">
     <Block name="smithy-foundation" at={[0, 0.08, 0]} size={[1.6, 0.16, 1.4]} map={stone} />
     <Block name="smithy-stone-back" at={[0, 0.68, -0.47]} size={[1.4, 1.12, 0.2]} map={stone} />
@@ -129,12 +182,12 @@ export const Smithy3D = memo(function Smithy3D({ onClick }: { onClick?: Click })
     <WarmWindow name="smithy-back-window" at={[0.35, 0.91, -0.58]} rotation={[0, Math.PI, 0]} />
     </StaticGeometry>
     <ForgeFire />
-  </group>;
+  </CoreModel>;
 });
 
-export const Watchtower3D = memo(function Watchtower3D({ onClick }: { onClick?: Click }) {
+export const Watchtower3D = memo(function Watchtower3D(props: BuildingProps) {
   const { wood, roof, stone } = useBuildingTextures();
-  return <group name="building-watchtower-3d" userData={{ phase3: true, renderKind: 'compound-3d', buildingType: 'watchtower' }} onClick={onClick}>
+  return <CoreModel type="watchtower" {...props}>
     <StaticGeometry cacheKey="watchtower">
     {[-1, 1].flatMap((x) => [-1, 1].map((z) => <group key={`${x},${z}`}>
       <Block name={`watchtower-foot-${x}-${z}`} at={[x * 0.45, 0.07, z * 0.45]} size={[0.25, 0.14, 0.25]} map={stone} />
@@ -157,7 +210,7 @@ export const Watchtower3D = memo(function Watchtower3D({ onClick }: { onClick?: 
     {[-1, 1].map((side) => <Timber key={side} name={`watchtower-ladder-rail-${side}`} from={[side * 0.2, 0.05, -0.73]} to={[side * 0.2, 1.4, -0.53]} radius={0.027} map={wood} />)}
     {Array.from({ length: 7 }, (_, i) => <Block key={i} name={`watchtower-ladder-rung-${i}`} at={[0, 0.18 + i * 0.18, -0.71 + i * 0.027]} size={[0.43, 0.045, 0.05]} map={wood} />)}
     </StaticGeometry>
-  </group>;
+  </CoreModel>;
 });
 
 export const HayTrough3D = memo(function HayTrough3D({ onClick }: { onClick?: Click }) {
@@ -176,11 +229,40 @@ export const HayTrough3D = memo(function HayTrough3D({ onClick }: { onClick?: Cl
   </group>;
 });
 
-export const Building3D = memo(function Building3D({ type, onClick }: { type: Building3DType; onClick?: Click }) {
+function MiniLighthouse3D({ onClick }: { onClick?: Click }) {
+  const { wood, stone } = useBuildingTextures();
+  return <group name="building-deco_lighthouse_mini-3d" userData={{ buildingType: 'deco_lighthouse_mini', renderKind: 'compound-3d' }} onClick={onClick}>
+    <StaticGeometry cacheKey="mini-lighthouse">
+      <mesh position={[0, .09, 0]} castShadow><cylinderGeometry args={[.395, .435, .18, 12]} /><meshStandardMaterial map={stone} color="#ecd2a2" /></mesh>
+      {['#fff8de', '#ca5138', '#fff8de', '#ca5138', '#fff8de'].map((color, i) => <mesh key={i} position={[0, .3 + .24 * i, 0]} castShadow>
+        <cylinderGeometry args={[.332 - .028 * i, .36 - .028 * i, .24, 12]} /><meshStandardMaterial color={color} roughness={.96} />
+      </mesh>)}
+      <Block name="mini-door" at={[0, .36, .34]} size={[.21, .39, .065]} map={wood} color="#855534" />
+      <Block name="mini-lintel" at={[0, .575, .34]} size={[.28, .05, .095]} map={wood} />
+      {[0, Math.PI / 2, Math.PI, -Math.PI / 2].map(angle => <group key={angle} rotation={[0, angle, 0]}>
+        <group position={[0, .79, .29]} scale={.44}><WarmWindow name="mini-window" at={[0, 0, 0]} /></group>
+      </group>)}
+      <mesh position={[0, 1.41, 0]} castShadow><cylinderGeometry args={[.41, .32, .115, 12]} /><meshStandardMaterial map={wood} color="#a06c49" /></mesh>
+      <mesh position={[0, 1.63, 0]} rotation={[Math.PI / 2, 0, 0]}><torusGeometry args={[.38, .021, 5, 12]} /><meshStandardMaterial color="#834c28" /></mesh>
+      {Array.from({ length: 12 }, (_, i) => <group key={i} rotation={[0, i * Math.PI / 6, 0]}>
+        <Block name="mini-railing" at={[0, 1.55, .38]} size={[.027, .17, .027]} color="#915f38" />
+        {i % 2 === 0 && <Block name="mini-lantern-post" at={[0, 1.69, .215]} size={[.032, .45, .032]} color="#99562d" />}
+      </group>)}
+      <mesh position={[0, 1.69, 0]}><cylinderGeometry args={[.199, .199, .43, 12]} /><meshStandardMaterial color="#ffcb60" emissive="#ffbb3e" emissiveIntensity={1.6} /></mesh>
+      <mesh position={[0, 1.91, 0]}><cylinderGeometry args={[.292, .292, .05, 12]} /><meshStandardMaterial color="#89422b" /></mesh>
+      <mesh position={[0, 1.93, 0]} scale={[1, .72, 1]} castShadow><sphereGeometry args={[.283, 12, 5, 0, Math.PI * 2, 0, Math.PI / 2]} /><meshStandardMaterial color="#d27642" metalness={.25} roughness={.52} /></mesh>
+      <mesh position={[0, 2.165, 0]}><octahedronGeometry args={[.068]} /><meshStandardMaterial color="#ffc464" /></mesh>
+    </StaticGeometry>
+    <Billboard position={[0, 1.7, 0]}><WarmGlow name="mini-lighthouse-glow" size={2.12} offset={.24} /></Billboard>
+  </group>;
+}
+
+export const Building3D = memo(function Building3D({ type, level, onClick }: BuildingProps & { type: Building3DType }) {
   switch (type) {
-    case 'barn_shed': return <Barn3D onClick={onClick} />;
-    case 'smithy': return <Smithy3D onClick={onClick} />;
-    case 'watchtower': return <Watchtower3D onClick={onClick} />;
+    case 'barn_shed': return <Barn3D level={level} onClick={onClick} />;
+    case 'smithy': return <Smithy3D level={level} onClick={onClick} />;
+    case 'watchtower': return <Watchtower3D level={level} onClick={onClick} />;
+    case 'deco_lighthouse_mini': return <MiniLighthouse3D onClick={onClick} />;
     case 'hay_trough': return <HayTrough3D onClick={onClick} />;
   }
 });

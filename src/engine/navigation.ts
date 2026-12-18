@@ -1,8 +1,9 @@
 import type { IslandState } from '../types/game';
+import { isFenceGate } from './enclosure';
 import { isSafePosition, isSafeSegment, type GroundPoint } from './locomotion';
 
 export interface RouteOptions {
-  /** Allow island workers to walk through wooden fence gates. */
+  /** Allow island workers to walk through either kind of fence gate. */
   passGates?: boolean;
 }
 
@@ -52,7 +53,7 @@ export function groundRoute(island: IslandState, from: GroundPoint, goal: Ground
     if (x < 0 || z < 0 || x >= island.gridSize || z >= island.gridSize) return false;
     const key = Math.floor(x) + ',' + Math.floor(z);
     const structure = island.structures[key];
-    return (!structure || (options.passGates === true && structure.type === 'fence_gate')) && !island.orchardPlots[key];
+    return (!structure || (options.passGates === true && isFenceGate(structure.type))) && !island.orchardPlots[key];
   };
   if (!isSafePosition(from, walkable)) return [];
 

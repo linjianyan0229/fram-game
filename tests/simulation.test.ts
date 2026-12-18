@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { EQUIPMENT_CONFIG } from '../src/config/gameConfig';
+import { generateDailyOrders } from '../src/engine/dailyOrders';
 import { simulateGame, settleRaid, stageForAge } from '../src/engine/simulation';
 import { isSafePosition } from '../src/engine/locomotion';
 import { pirateIsVisible, sanitizePirateRaidOnRestore } from '../src/engine/pirates';
@@ -53,6 +54,7 @@ function baseState(): GameState {
     animals: [],
     inventory: { wool: 0, milk: 0 },
     barnInventory: { wool: 0, milk: 0 },
+    dailyOrders: generateDailyOrders('2026-01-01', 1),
     marketBonus: { target: 'wool', multiplier: 1, headline: '', expiresAt: 0 },
     soundEnabled: false,
     tutorialStep: 0,
@@ -69,7 +71,12 @@ function baseState(): GameState {
     offlinePirateMode: 'cozy',
     survival: { islandFoundedAt: foundedAt, hearthHp: 200, hearthMaxHp: 200, currentSurvivalSeconds: 0, bestSurvivalSeconds: 0, fallsCount: 0, fallen: false },
     renderMode: 'voxel3d',
+    qualityTier: 'balanced',
     playMode: 'offline',
+    onlineTab: 'overview',
+    onlineChatPeerId: null,
+    onlineConnected: false,
+    onlineUnread: { mail: 0, friendRequests: 0, dm: 0, friendsChat: 0 },
     phase2Panel: null,
     herdAnimalId: null,
     mockSurvivalOffsetDays: 0,
@@ -564,7 +571,8 @@ test('danger defeat always damages 2-4 targets and kills 1-3 animals', () => {
   assert.equal(high.pirateRaid.lastRaidReport?.destroyedStructures, 4);
   assert.equal(high.pirateRaid.lastRaidReport?.killedAnimals, 3);
   assert.ok(low.pirateRaid.lastRaidReport!.hearthDamage >= 30);
-  assert.ok(low.equipmentBag.length >= 1);
+  assert.equal(low.equipmentBag.length, state.equipmentBag.length);
+  assert.equal(high.equipmentBag.length, state.equipmentBag.length);
   assert.equal(low.survival.fallen, false);
   assert.equal(low.survival.bestSurvivalSeconds, 9);
 });
@@ -807,7 +815,11 @@ test('gardener records harvest, water, and fertilize only after successful work'
     assert.equal(next.workers[0].actionEffect, task);
     assert.equal(next.workers[0].actionEffectUntil, 7_000);
     assert.equal(next.workers[0].exp, 1);
-    if (task === 'harvest') assert.equal(next.inventory.apple, 2);
+    if (task === 'harvest') {
+      assert.equal(next.inventory.apple, 2);
+      assert.equal(next.stats.totalHarvested, 2);
+      assert.equal(next.xp, 8);
+    }
     if (task === 'water') assert.equal(next.islands.island_meadow.orchardPlots['2,2'].wateredUntil, 65_000);
     if (task === 'fertilize') {
       assert.equal(next.inventory.fertilizer, 0);

@@ -3,8 +3,10 @@ import { useGameStore } from '../store/useGameStore';
 import type { GameState, MarketIdentity } from '../types/game';
 
 const AUTH_KEY = 'create-world-online-auth-v1';
+export const SESSION_EXPIRED_NOTICE = '联机会话已失效，请重新登录。';
 const PENDING_PREFIX = 'create-world-online-pending-v1:';
 const REVISION_PREFIX = 'create-world-online-revision-v1:';
+let signingOut: MarketIdentity | null = null;
 let onlineQueue: Promise<unknown> = Promise.resolve();
 const serialize = <T,>(work: () => Promise<T>): Promise<T> => {
   const task = onlineQueue.then(work, work);
@@ -30,11 +32,40 @@ export function persistOnlineIdentity(identity: MarketIdentity | null) {
   else localStorage.removeItem(AUTH_KEY);
 }
 
+const sameSession = (a: MarketIdentity | null, b: MarketIdentity) => a?.id === b.id && a.token === b.token;
+
+// During startup the cached identity is available before the cloud save is applied.
+function currentSession(identity: MarketIdentity) {
+  const state = useGameStore.getState();
+  return state.playMode === 'online' && sameSession(state.marketIdentity ?? readOnlineIdentity(), identity);
+}
+
+function leaveSession(identity: MarketIdentity, reason: 'expired' | 'failed' | 'saved') {
+  if (!currentSession(identity)) return;
+  if (sameSession(readOnlineIdentity(), identity)) persistOnlineIdentity(null);
+  const state = useGameStore.getState();
+  state.restoreOfflineSave();
+  if (reason === 'expired') {
+    state.openOnlineModal();
+    state.addToast(SESSION_EXPIRED_NOTICE, 'warning');
+  } else if (reason === 'failed') {
+    state.addToast('云端同步失败，已强制退出联机并返回本机存档。', 'warning');
+  } else {
+    state.addToast('已退出联机并返回本机存档。', 'success');
+  }
+}
+
 async function request<T>(path: string, identity: MarketIdentity, init: RequestInit = {}): Promise<T> {
   const response = await fetch(path, { ...init, headers: { Authorization: 'Bearer ' + identity.token, ...(init.body ? { 'Content-Type': 'application/json' } : {}), ...init.headers } });
-  const payload = await response.json() as T | { error?: { message?: string } };
-  if (!response.ok) { const error = new Error((payload as { error?: { message?: string } }).error?.message ?? '联机服务请求失败 (' + response.status + ')'); Object.assign(error, { code: (payload as { error?: { code?: string } }).error?.code }); throw error; }
-  return payload as T;
+  if (response.ok) return response.json() as Promise<T>;
+  const payload = await response.json().catch(() => null) as { error?: { code?: string; message?: string } } | null;
+  const { code, message } = payload?.error ?? {};
+  // A missing friend, listing or mail must never invalidate the current account.
+  const ownAccount = path === '/api/account/profile' || path === '/api/save' || path === '/api/save/sync';
+  const expired = ownAccount && (response.status === 401 || (response.status === 404 && (code === 'PLAYER_NOT_FOUND' || message === 'player was not found')));
+  if (expired && !sameSession(signingOut, identity)) leaveSession(identity, 'expired');
+  const description = expired ? SESSION_EXPIRED_NOTICE : message ?? '联机服务请求失败 (' + response.status + ')';
+  throw Object.assign(new Error(description), { code, status: response.status });
 }
 
 export async function authenticateOnline(username: string, password: string, nickname: string, register: boolean): Promise<{ identity: MarketIdentity; save: SaveResponse }> {
@@ -43,8 +74,8 @@ export async function authenticateOnline(username: string, password: string, nic
   if (!auth.ok) throw new Error((result as { error?: { message?: string } }).error?.message ?? '账号验证失败');
   const data = result as AuthResponse;
   const identity: MarketIdentity = { id: data.player.id, token: data.token, username: data.player.username, nickname: data.player.nickname };
-  persistOnlineIdentity(identity);
   const save = await loadOnlineSave(identity);
+  persistOnlineIdentity(identity);
   return { identity, save };
 }
 
@@ -71,39 +102,63 @@ export async function loadOnlineSave(identity: MarketIdentity) {
   return response;
 }
 
-async function syncNow(identity: MarketIdentity): Promise<SaveResponse> {
+async function syncNow(identity: MarketIdentity, signal?: AbortSignal): Promise<SaveResponse> {
+  signal?.throwIfAborted();
   const state = useGameStore.getState();
-  if (state.playMode !== 'online' || state.marketIdentity?.id !== identity.id) throw new Error('当前没有选中该联机存档');
+  if (state.playMode !== 'online' || !sameSession(state.marketIdentity, identity)) throw new Error('当前没有选中该联机存档');
   cacheOnlineProgress();
   const revision = Number(localStorage.getItem(REVISION_PREFIX + identity.id) ?? 0);
   let response: SaveResponse;
-  try { response = await request<SaveResponse>('/api/save/sync', identity, { method: 'PUT', body: JSON.stringify({ mode: 'online', revision, saveVersion: 2, save: { state: { ...state, marketIdentity: null, onlineBusy: false, toasts: [], activeModal: null, phase2Panel: null } } }) }); }
+  try { response = await request<SaveResponse>('/api/save/sync', identity, { signal, method: 'PUT', body: JSON.stringify({ mode: 'online', revision, saveVersion: 2, save: { state: { ...state, marketIdentity: null, onlineBusy: false, toasts: [], activeModal: null, phase2Panel: null } } }) }); }
   catch (error) {
-    if ((error as { code?: string }).code === 'REVISION_CONFLICT') {
+    if (currentSession(identity) && (error as { code?: string }).code === 'REVISION_CONFLICT') {
       const pending = localStorage.getItem(PENDING_PREFIX + identity.id);
       if (pending) localStorage.setItem(PENDING_PREFIX + identity.id + ':conflict:' + Date.now(), pending);
-      const latest = await request<SaveResponse>('/api/save', identity);
-      localStorage.removeItem(PENDING_PREFIX + identity.id);
-      if (useGameStore.getState().marketIdentity?.id === identity.id) applyCloudSave(identity, latest);
+      const latest = await request<SaveResponse>('/api/save', identity, { signal });
+      if (currentSession(identity)) {
+        localStorage.removeItem(PENDING_PREFIX + identity.id);
+        applyCloudSave(identity, latest);
+      }
       throw new Error('其他窗口已更新云档，已载入最新进度；本窗口操作另存本机备份。');
     }
     throw error;
   }
+  if (!currentSession(identity)) return response;
   localStorage.setItem(REVISION_PREFIX + identity.id, String(response.revision));
   localStorage.removeItem(PENDING_PREFIX + identity.id);
-  if (useGameStore.getState().marketIdentity?.id === identity.id) useGameStore.setState((current) => ({
+  useGameStore.setState((current) => ({
     serverClockOffsetMs: response.server.serverNow - Date.now(), serverPirateMode: response.server.pirateStage,
     survival: { ...current.survival, islandFoundedAt: response.server.islandFoundedAt, bestSurvivalSeconds: response.server.bestSurvivalSeconds, fallsCount: response.server.fallsCount },
   }));
   return response;
 }
 
-export function syncOnlineSave(identity: MarketIdentity): Promise<SaveResponse> { return serialize(() => syncNow(identity)); }
+export function syncOnlineSave(identity: MarketIdentity, signal?: AbortSignal): Promise<SaveResponse> { return serialize(() => syncNow(identity, signal)); }
+
+export async function signOutOnline(identity: MarketIdentity) {
+  if (!currentSession(identity) || sameSession(signingOut, identity)) return;
+  signingOut = identity;
+  const controller = new AbortController();
+  // Bound the entire wait, including time behind a stalled request in the save queue.
+  const timeout = setTimeout(() => controller.abort(), 5000);
+  let saved = false;
+  try {
+    await Promise.race([
+      syncOnlineSave(identity, controller.signal),
+      new Promise<never>((_, reject) => controller.signal.addEventListener('abort', reject, { once: true })),
+    ]);
+    saved = true;
+  } catch { /* Keep the per-player pending snapshot for the next successful login. */ }
+  finally {
+    clearTimeout(timeout);
+    if (signingOut === identity) signingOut = null;
+    leaveSession(identity, saved ? 'saved' : 'failed');
+  }
+}
 
 export async function refreshOnlineSave(identity: MarketIdentity) {
   const response = await loadOnlineSave(identity);
-  const current = useGameStore.getState();
-  if (current.playMode === 'online' && (!current.marketIdentity || current.marketIdentity.id === identity.id)) applyCloudSave(identity, response);
+  if (currentSession(identity)) applyCloudSave(identity, response);
   return response;
 }
 
@@ -111,7 +166,7 @@ export async function rebuildOnlineIsland(identity: MarketIdentity) {
   return serialize(async () => {
     await syncNow(identity);
     const response = await request<SaveResponse>('/api/island/rebuild', identity, { method: 'POST', body: '{}' });
-    applyCloudSave(identity, response);
+    if (currentSession(identity)) applyCloudSave(identity, response);
   });
 }
 
@@ -135,7 +190,7 @@ export function subscribeOnlineEvents(identity: MarketIdentity, onEvent: (event:
       url.searchParams.set('ticket', payload.ticket);
       socket = new WebSocket(url);
       socket.addEventListener('open', () => { if (stopped) return; attempts = 0; onStatus(true); void refreshOnlineUnread(identity); });
-      socket.addEventListener('close', () => { onStatus(false); schedule(); });
+      socket.addEventListener('close', schedule);
       socket.addEventListener('error', () => socket?.close());
       socket.addEventListener('message', (message) => {
         try {
@@ -202,7 +257,7 @@ export const markChatRead = (identity: MarketIdentity, conversationKey: string, 
 
 /** Identity checks before AND after await prevent delayed online replies leaking into offline mode. */
 export async function refreshOnlineUnread(identity: MarketIdentity): Promise<void> {
-  const current = () => { const state = useGameStore.getState(); return state.playMode === 'online' && state.marketIdentity?.id === identity.id; };
+  const current = () => sameSession(useGameStore.getState().marketIdentity, identity) && currentSession(identity);
   if (!current()) return;
   const [mail, friends, chats] = await Promise.allSettled([getOnlineMail(identity), getOnlineFriends(identity), getChatConversations(identity)]);
   if (!current()) return;

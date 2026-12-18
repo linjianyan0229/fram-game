@@ -124,7 +124,8 @@ try {
   await screenshot('merchant-peach-names');
   await close();
   await page.getByRole('button', { name: '经营中心' }).click();
-  await page.getByRole('tab', { name: '仓库', exact: true }).click();
+  await page.getByRole('tab', { name: '仓库与图鉴', exact: true }).click();
+  await page.getByRole('tab', { name: '库存清单', exact: true }).click();
   const warehouse = (await page.locator('.p2-storage-item > span').allTextContents()).filter(text => Object.values(ITEM_NAMES).includes(text));
   assert.equal(warehouse.length, 21);
   assert.deepEqual([...warehouse].sort(), [...merchantNames].sort());
