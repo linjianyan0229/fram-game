@@ -2,7 +2,13 @@
 
 后端使用 PostgreSQL 16；单机存档继续保存在浏览器。API 和数据库不发布宿主机端口，入口默认是 127.0.0.1:8088。集成测试通过 TEST_DATABASE_URL 指定真实数据库，各自创建随机 schema，不清空共享业务表。
 
-## 启动
+## 选择部署方式
+
+1Panel 测试机请按[测试机部署与验证说明](LINYAN_INTEGRATION.md#1panel-测试机启用与验证)单独使用 `docker-compose.test.yml`。该编排只启动 `api` 和 `web`，保留托管 PostgreSQL 和 Redis。下文涉及自建数据库、三个容器重启和数据库恢复的操作仅适用于独立部署。
+
+接入 `star-realm` 游戏中心时，按 [平台接入与验收](LINYAN_INTEGRATION.md) 配置独立 HTTPS 入口、推送和服务端凭据。
+
+## 独立部署启动
 
 需要 Docker Compose 2.24.4+。复制 .env.example 为 .env，用独立随机值替换 POSTGRES_PASSWORD 和 JWT_SECRET，配置精确的 CORS_ORIGINS。生产拒绝缺失或占位 JWT 密钥。不要把 .env 放入镜像或版本控制。
 

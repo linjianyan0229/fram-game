@@ -1,6 +1,18 @@
 import { startServer } from './app';
+import { verifyLinyan } from './linyan';
+import { ApiError } from './domain';
 
-try {
+if (process.argv.includes('--verify-linyan')) {
+  try {
+    await verifyLinyan();
+    console.info('star-realm provider credentials verified');
+  } catch (error) {
+    console.error('star-realm verification failed', error instanceof ApiError ? error.code : 'INVALID_CONFIGURATION');
+    process.exitCode = 1;
+  }
+} else if (process.argv.includes('--migrate')) {
+  await import('./migrate');
+} else try {
   const { app } = await startServer();
   let closing = false;
   const shutdown = async (signal: string): Promise<void> => {

@@ -1,3 +1,4 @@
+import { gameStorage } from './gameStorage';
 import type { AuthResponse, AvatarId, ChatChannel, ChatMessage, ConversationsResponse, FriendRequestItem, FriendsResponse, FriendSummary, LeaderboardResponse, ListingCard, MarketListing, OnlineRealtimeEvent, PlayerProfile, SaveResponse } from '../../shared/protocol';
 import { useGameStore } from '../store/useGameStore';
 import type { GameState, MarketIdentity } from '../types/game';
@@ -21,15 +22,56 @@ let unreadRefresh: ReturnType<typeof setTimeout> | undefined;
 
 export function readOnlineIdentity(): MarketIdentity | null {
   try {
-    const value = JSON.parse(localStorage.getItem(AUTH_KEY) ?? 'null') as (MarketIdentity & { playerId?: string }) | null;
+    const value = JSON.parse(gameStorage.getItem(AUTH_KEY) ?? 'null') as (MarketIdentity & { playerId?: string }) | null;
     if (value && typeof value.id === 'string' && typeof value.token === 'string') return value;
   } catch { /* Ignore invalid browser auth data. */ }
   return null;
 }
 
 export function persistOnlineIdentity(identity: MarketIdentity | null) {
-  if (identity) localStorage.setItem(AUTH_KEY, JSON.stringify(identity));
-  else localStorage.removeItem(AUTH_KEY);
+  if (identity) gameStorage.setItem(AUTH_KEY, JSON.stringify(identity));
+  else gameStorage.removeItem(AUTH_KEY);
+}
+
+export class PlatformLaunchError extends Error {}
+const launchInvalid = '入口已失效，请从游戏中心重新启动。';
+const launchErrors: Record<string, string> = {
+  GAME_TICKET_INVALID: launchInvalid,
+  GAME_MAINTENANCE: '游戏正在维护，请稍后从游戏中心重新启动。',
+  GAME_NOT_VERIFIED: '平台登录尚未开通，请稍后再试。',
+  GAME_PROVIDER_UNAUTHORIZED: '平台认证失败，请联系游戏管理员。',
+};
+
+export async function authenticateLinyanEntry(): Promise<{ identity: MarketIdentity; save: SaveResponse } | null> {
+  const url = new URL(window.location.href);
+  const fragment = new URLSearchParams(url.hash.slice(1));
+  const tickets = [...url.searchParams.getAll('ly_ticket'), ...fragment.getAll('ly_ticket')];
+  if (!tickets.length) return null;
+  const source = fragment.has('ly_ticket') ? 'fragment' : 'query';
+  const games = [...url.searchParams.getAll('ly_game'), ...fragment.getAll('ly_game')];
+  const cleanFragment = source === 'fragment' || fragment.has('ly_game');
+  for (const key of ['ly_ticket', 'ly_game', 'ly_lang']) {
+    url.searchParams.delete(key);
+    fragment.delete(key);
+  }
+  if (cleanFragment) url.hash = fragment.toString();
+  window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
+  persistOnlineIdentity(null);
+  if (tickets.length !== 1 || !tickets[0] || games.length > 1 || (source === 'query' && !games[0])) throw new PlatformLaunchError(launchInvalid);
+  const response = await fetch('/api/auth/linyan', {
+    method: 'POST', redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(12_000),
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ticket: tickets[0], gameId: games[0], source }),
+  });
+  const result = await response.json().catch(() => null) as AuthResponse | { error?: { code?: string } } | null;
+  if (!response.ok || !result || !('token' in result)) {
+    const code = result && 'error' in result ? result.error?.code : undefined;
+    throw new PlatformLaunchError((code && launchErrors[code]) || '平台连接失败，请从游戏中心重新启动。');
+  }
+  const identity: MarketIdentity = { id: result.player.id, token: result.token, username: result.player.username, nickname: result.player.nickname };
+  const save = await loadOnlineSave(identity, AbortSignal.timeout(15_000));
+  persistOnlineIdentity(identity);
+  return { identity, save };
 }
 
 const sameSession = (a: MarketIdentity | null, b: MarketIdentity) => a?.id === b.id && a.token === b.token;
@@ -56,7 +98,7 @@ function leaveSession(identity: MarketIdentity, reason: 'expired' | 'failed' | '
 }
 
 async function request<T>(path: string, identity: MarketIdentity, init: RequestInit = {}): Promise<T> {
-  const response = await fetch(path, { ...init, headers: { Authorization: 'Bearer ' + identity.token, ...(init.body ? { 'Content-Type': 'application/json' } : {}), ...init.headers } });
+  const response = await fetch(path, { ...init, redirect: 'error', headers: { Authorization: 'Bearer ' + identity.token, ...(init.body ? { 'Content-Type': 'application/json' } : {}), ...init.headers } });
   if (response.ok) return response.json() as Promise<T>;
   const payload = await response.json().catch(() => null) as { error?: { code?: string; message?: string } } | null;
   const { code, message } = payload?.error ?? {};
@@ -80,7 +122,7 @@ export async function authenticateOnline(username: string, password: string, nic
 }
 
 export function applyCloudSave(identity: MarketIdentity, response: SaveResponse) {
-  localStorage.setItem(REVISION_PREFIX + identity.id, String(response.revision));
+  gameStorage.setItem(REVISION_PREFIX + identity.id, String(response.revision));
   const saveState = (response.save.state && typeof response.save.state === 'object' ? response.save.state : response.save) as Partial<GameState>;
   useGameStore.getState().applyOnlineSave(saveState, response.server, identity);
 }
@@ -89,14 +131,14 @@ export function cacheOnlineProgress() {
   const state = useGameStore.getState();
   if (state.playMode !== 'online' || !state.marketIdentity) return;
   const id = state.marketIdentity.id;
-  const revision = Number(localStorage.getItem(REVISION_PREFIX + id) ?? 0);
-  localStorage.setItem(PENDING_PREFIX + id, JSON.stringify({ revision, state: { ...state, marketIdentity: null, onlineBusy: false, toasts: [], activeModal: null, phase2Panel: null } }));
+  const revision = Number(gameStorage.getItem(REVISION_PREFIX + id) ?? 0);
+  gameStorage.setItem(PENDING_PREFIX + id, JSON.stringify({ revision, state: { ...state, marketIdentity: null, onlineBusy: false, toasts: [], activeModal: null, phase2Panel: null } }));
 }
 
-export async function loadOnlineSave(identity: MarketIdentity) {
-  const response = await request<SaveResponse>('/api/save', identity);
+export async function loadOnlineSave(identity: MarketIdentity, signal?: AbortSignal) {
+  const response = await request<SaveResponse>('/api/save', identity, { signal });
   try {
-    const pending = JSON.parse(localStorage.getItem(PENDING_PREFIX + identity.id) ?? 'null');
+    const pending = JSON.parse(gameStorage.getItem(PENDING_PREFIX + identity.id) ?? 'null');
     if (pending?.revision === response.revision && pending.state?.playMode === 'online') response.save = { state: pending.state };
   } catch { /* A corrupt local retry snapshot never replaces the cloud save. */ }
   return response;
@@ -107,16 +149,16 @@ async function syncNow(identity: MarketIdentity, signal?: AbortSignal): Promise<
   const state = useGameStore.getState();
   if (state.playMode !== 'online' || !sameSession(state.marketIdentity, identity)) throw new Error('当前没有选中该联机存档');
   cacheOnlineProgress();
-  const revision = Number(localStorage.getItem(REVISION_PREFIX + identity.id) ?? 0);
+  const revision = Number(gameStorage.getItem(REVISION_PREFIX + identity.id) ?? 0);
   let response: SaveResponse;
   try { response = await request<SaveResponse>('/api/save/sync', identity, { signal, method: 'PUT', body: JSON.stringify({ mode: 'online', revision, saveVersion: 2, save: { state: { ...state, marketIdentity: null, onlineBusy: false, toasts: [], activeModal: null, phase2Panel: null } } }) }); }
   catch (error) {
     if (currentSession(identity) && (error as { code?: string }).code === 'REVISION_CONFLICT') {
-      const pending = localStorage.getItem(PENDING_PREFIX + identity.id);
-      if (pending) localStorage.setItem(PENDING_PREFIX + identity.id + ':conflict:' + Date.now(), pending);
+      const pending = gameStorage.getItem(PENDING_PREFIX + identity.id);
+      if (pending) gameStorage.setItem(PENDING_PREFIX + identity.id + ':conflict:' + Date.now(), pending);
       const latest = await request<SaveResponse>('/api/save', identity, { signal });
       if (currentSession(identity)) {
-        localStorage.removeItem(PENDING_PREFIX + identity.id);
+        gameStorage.removeItem(PENDING_PREFIX + identity.id);
         applyCloudSave(identity, latest);
       }
       throw new Error('其他窗口已更新云档，已载入最新进度；本窗口操作另存本机备份。');
@@ -124,8 +166,8 @@ async function syncNow(identity: MarketIdentity, signal?: AbortSignal): Promise<
     throw error;
   }
   if (!currentSession(identity)) return response;
-  localStorage.setItem(REVISION_PREFIX + identity.id, String(response.revision));
-  localStorage.removeItem(PENDING_PREFIX + identity.id);
+  gameStorage.setItem(REVISION_PREFIX + identity.id, String(response.revision));
+  gameStorage.removeItem(PENDING_PREFIX + identity.id);
   useGameStore.setState((current) => ({
     serverClockOffsetMs: response.server.serverNow - Date.now(), serverPirateMode: response.server.pirateStage,
     survival: { ...current.survival, islandFoundedAt: response.server.islandFoundedAt, bestSurvivalSeconds: response.server.bestSurvivalSeconds, fallsCount: response.server.fallsCount },

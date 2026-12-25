@@ -1,6 +1,7 @@
 import { readdir, readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { setTimeout as delay } from 'node:timers/promises';
 import pg, { type Pool, type PoolClient } from 'pg';
 import type { JsonRecord } from './domain';
 
@@ -71,6 +72,14 @@ async function migrationsDirectory(): Promise<string> {
 }
 
 export async function ensureSchema(pool: Pool): Promise<void> {
+  // Wait for the managed database before running migrations. Never retry SQL errors.
+  for (let attempt = 0; ; attempt++) {
+    try { await pool.query('SELECT 1'); break; }
+    catch (error) {
+      if (attempt >= 3 || !['ECONNREFUSED', 'ETIMEDOUT', 'EAI_AGAIN', '57P03', 'ECONNRESET'].includes((error as NodeJS.ErrnoException).code ?? '')) throw error;
+      await delay(500 * 2 ** attempt);
+    }
+  }
   const directory = await migrationsDirectory();
   // Apply every numbered migration in order, including 002_social_and_chat.sql; callers need no per-file registration.
   const files = (await readdir(directory)).filter((name) => /^\d+.*\.sql$/.test(name)).sort();
@@ -89,4 +98,9 @@ export async function ensureSchema(pool: Pool): Promise<void> {
 
 export function createInitialSave(coins = 500): Record<string, unknown> {
   return { coins, level: 1, xp: 0, islands: {}, animals: [], inventory: {}, equipmentBag: [], stats: { totalEarned: 0, piratesDefeated: 0 }, survival: { hearthHp: 200, hearthMaxHp: 200 } };
+}
+
+export async function insertPlayer(db: DbExecutor, id: string, username: string, passwordHash: string, nickname: string, timestamp: number) {
+  await db.query('INSERT INTO players (id, username, password_hash, nickname, island_founded_at, created_at, updated_at) VALUES ($1, $2, $3, $4, $5, $5, $5)', [id, username, passwordHash, nickname, timestamp]);
+  await db.query("INSERT INTO player_saves (player_id, mode, save_blob, save_version, revision, last_sync_at) VALUES ($1, 'online', $2::jsonb, 1, 0, $3)", [id, JSON.stringify(createInitialSave()), timestamp]);
 }

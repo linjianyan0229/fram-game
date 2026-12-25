@@ -1,3 +1,4 @@
+import { gameStorage } from './engine/gameStorage';
 import { useEffect } from 'react';
 import { WorldCanvas } from './scene/WorldCanvas';
 import { BottomDock } from './components/ui/BottomDock';
@@ -20,7 +21,7 @@ import { ISLAND_CONFIG } from './config/gameConfig';
 import { ASSETS } from './config/assets';
 import { cacheOnlineProgress, readOnlineIdentity, refreshOnlineSave, subscribeOnlineEvents, syncOnlineSave } from './engine/onlineApi';
 
-export default function App() {
+export default function App({ restoreSession = true }: { restoreSession?: boolean }) {
   const tick = useGameStore((state) => state.tick);
   const inCombat = useGameStore((state) => state.pirateRaid.phase === 'warning' || state.pirateRaid.phase === 'raiding');
   const onlineBusy = useGameStore((state)=>state.onlineBusy);
@@ -28,8 +29,9 @@ export default function App() {
   const onlineIdentity = useGameStore((state) => state.playMode === 'online' ? state.marketIdentity : null);
 
   useEffect(() => {
+    if (!restoreSession) return;
     const identity = readOnlineIdentity();
-    if (!identity || localStorage.getItem('create-world-last-play-mode') !== 'online') return;
+    if (!identity || gameStorage.getItem('create-world-last-play-mode') !== 'online') return;
     useGameStore.getState().setPlayMode('online');
     void refreshOnlineSave(identity).catch(() => {
       const state = useGameStore.getState();
@@ -37,7 +39,7 @@ export default function App() {
         state.addToast('联机暂不可用，进度已保存在本机；可切回单机继续游玩。', 'warning');
       }
     });
-  }, []);
+  }, [restoreSession]);
 
   useEffect(() => {
     const sprites = [

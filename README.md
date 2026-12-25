@@ -20,6 +20,8 @@ HD-2D 像素海岛经营游戏，使用 React 19、TypeScript、Three.js / React
 
 生产静态文件在 dist/。Docker Compose 提供 Nginx、API、PostgreSQL 三容器，默认回环入口 8088，并剔除 raw 素材。部署、迁移、备份恢复与 HTTPS 配置见 [部署手册](docs/DEPLOYMENT_RUNBOOK.md)。
 
+游戏中心使用 `/game` 启动 `star-realm`，普通单机和账号密码登录继续使用 `/`。平台后台地址、两种票据流程和凭据验证见 [平台接入与验收](docs/LINYAN_INTEGRATION.md)。1Panel 测试机单独使用 `docker-compose.test.yml`，复用托管数据库和缓存。
+
 ## 操作与玩法
 
 - 鼠标拖动旋转、右键平移、滚轮缩放；触屏单指旋转、双指缩放。建造木栅栏时可按住连续铺设。

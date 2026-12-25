@@ -12,12 +12,16 @@ import { readLeaderboard } from './leaderboard';
 import { moderateText } from './moderation';
 import { createSocialModule } from './social';
 import { hashPassword, normalizeCredentials, normalizeLogin, verifyPassword } from './auth';
-import { createDatabasePool, createInitialSave, ensureSchema, transaction, type DbExecutor, type ListingRow, type MailAttachment, type MailRow, type PlayerRow, type SaveRow } from './db';
+import { createDatabasePool, insertPlayer, ensureSchema, transaction, type DbExecutor, type ListingRow, type MailAttachment, type MailRow, type PlayerRow, type SaveRow } from './db';
+import { readLinyanConfig, registerLinyan, type LinyanConfig } from './linyan';
 import { ApiError, LISTING_TTL_MS, MARKET_ITEMS, MAX_LISTING_QUANTITY, canonicalSave, derivedLevel, gameState, islandMetrics, liquidatedValue, isRecord, parseJsonObject, parseSave, pirateStageAt, readEquipmentBag, readInventory, readStock, receiveProduce, record, replaceGameState, reportedPiratesDefeated, reserveProduce, theoreticalCoinRate, withEquipmentBag } from './domain';
 import { marketPriceRange } from '../../shared/market';
 import { validateProgress } from './progress';
 
-export interface AppOptions { databaseUrl?: string; pool?: Pool; jwtSecret?: string; now?: () => number; corsOrigins?: string[]; enableRateLimit?: boolean; }
+export interface AppOptions {
+  databaseUrl?: string; pool?: Pool; jwtSecret?: string; now?: () => number; corsOrigins?: string[]; enableRateLimit?: boolean;
+  linyan?: LinyanConfig; platformFetch?: typeof fetch;
+}
 interface SocketLike { send(value: string): void; close(code?: number, reason?: string): void; terminate(): void; on(event: string, handler: () => void): void; }
 interface EquipmentSpec { slot: 'weapon' | 'hat' | 'accessory'; rarity: 'common' | 'uncommon' | 'rare' | 'epic'; }
 interface Query { mode?: string; revision?: string; page?: string; tab?: string; category?: string; itemId?: string; sort?: string; }
@@ -141,6 +145,7 @@ export async function expireListings(db: DbExecutor, now: number): Promise<Array
 
 export function createApp(options: AppOptions = {}): FastifyInstance {
   const production = process.env.NODE_ENV === 'production';
+  const linyan = options.linyan ?? readLinyanConfig();
   const now = options.now ?? Date.now;
   const secret = options.jwtSecret ?? process.env.JWT_SECRET ?? (production ? '' : 'create-world-local-development-secret-change-me');
   if (production && (secret.trim().length < 32 || /change[_-]?me|create-world-local-development/i.test(secret))) {
@@ -156,7 +161,7 @@ export function createApp(options: AppOptions = {}): FastifyInstance {
   const db = options.pool ?? createDatabasePool(databaseUrl!);
   const ownsPool = !options.pool;
   const app = Fastify({
-    logger: production ? { level: process.env.LOG_LEVEL ?? 'info', redact: ['req.headers.authorization', 'req.headers.cookie', 'req.body.password'] } : false,
+    logger: production ? { level: process.env.LOG_LEVEL ?? 'info', redact: ['req.headers', 'req.body', 'req.url', 'req.query', 'res.body'] } : false,
     bodyLimit: 2 * 1024 * 1024, trustProxy: true,
     // Do not log one-use WS tickets from raw request URLs.
     logController: new LogController({ disableRequestLogging: true }),
@@ -180,6 +185,11 @@ export function createApp(options: AppOptions = {}): FastifyInstance {
   const expire = async (timestamp: number): Promise<void> => {
     const notifications = await transaction(db, (client) => expireListings(client, timestamp));
     for (const entry of notifications) broadcast({ type: 'mail_arrived', ...entry }, entry.playerId);
+  };
+  const sweepExpired = async () => {
+    const timestamp = now();
+    await db.query('DELETE FROM linyan_grants WHERE expires_at <= $1', [timestamp]);
+    await expire(timestamp);
   };
   const poolError = (): void => { app.log.error('PostgreSQL idle connection failed'); };
   db.on('error', poolError);
@@ -206,13 +216,13 @@ export function createApp(options: AppOptions = {}): FastifyInstance {
     },
   });
   app.addHook('onReady', async () => {
-    try { await ensureSchema(db); await expire(now()); }
+    try { await ensureSchema(db); await sweepExpired(); }
     catch (error) { await closeOwnedPool(); db.off('error', poolError); throw error; }
     timer = setInterval(() => {
       cleanupTickets();
       social.pruneRateLimits(now());
       if (closing || sweep) return;
-      sweep = expire(now()).catch(() => { app.log.error('Background market expiration failed'); }).finally(() => { sweep = undefined; });
+      sweep = sweepExpired().catch(() => { app.log.error('Background expiration failed'); }).finally(() => { sweep = undefined; });
     }, 5 * 60_000);
     timer.unref();
   });
@@ -252,6 +262,7 @@ export function createApp(options: AppOptions = {}): FastifyInstance {
 
   // Register routes once websocket and rate-limit hooks have been installed.
   app.after(() => {
+    registerLinyan(app, db, now, linyan, options.platformFetch);
     app.get('/health', { config: { rateLimit: false } }, async () => ({ ok: true, service: 'create-world-online', now: now() }));
     app.get('/ready', { config: { rateLimit: false } }, async (_request, reply) => {
       if (closing) return reply.code(503).send({ ok: false, db: 'down' });
@@ -307,10 +318,7 @@ export function createApp(options: AppOptions = {}): FastifyInstance {
       const timestamp = now(); const id = randomUUID();
       const passwordHash = hashPassword(input.password);
       try {
-        await transaction(db, async (client) => {
-          await client.query('INSERT INTO players (id, username, password_hash, nickname, island_founded_at, created_at, updated_at) VALUES ($1, $2, $3, $4, $5, $5, $5)', [id, input.username, passwordHash, input.nickname, timestamp]);
-          await client.query("INSERT INTO player_saves (player_id, mode, save_blob, save_version, revision, last_sync_at) VALUES ($1, 'online', $2::jsonb, 1, 0, $3)", [id, JSON.stringify(createInitialSave()), timestamp]);
-        });
+        await transaction(db, client => insertPlayer(client, id, input.username, passwordHash, input.nickname, timestamp));
       } catch (error) {
         if ((error as { code?: string }).code === '23505') throw new ApiError(409, 'USERNAME_TAKEN', 'username is already registered');
         throw error;

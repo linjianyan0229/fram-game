@@ -26,6 +26,67 @@ beforeEach(() => {
 });
 after(() => { globalThis.fetch = originalFetch; Reflect.deleteProperty(globalThis, 'localStorage'); });
 
+function launchWindow(href: string) {
+  const location = new URL(href, 'https://game.example.com');
+  const history = { replaceState: (_state: unknown, _title: string, url: string) => { location.href = new URL(url, location).href; } };
+  Object.defineProperty(globalThis, 'window', { configurable: true, value: { location, history } });
+  return location;
+}
+
+test('platform entry exchanges a query ticket and removes it from the browser address', async t => {
+  t.after(() => { Reflect.deleteProperty(globalThis, 'window'); });
+  const location = launchWindow('/game?ly_ticket=gt_123&ly_game=game-1&ly_lang=zh-CN&sound=0#map');
+  const calls: Array<{ url: string; init?: RequestInit }> = [];
+  globalThis.fetch = async (url, init) => {
+    calls.push({ url: String(url), init });
+    return String(url) === '/api/auth/linyan'
+      ? Response.json({ token: 'platform-token', tokenType: 'Bearer', expiresIn: 3600, player: { id: identity.id, username: identity.username, nickname: identity.nickname, coins: 500 } })
+      : Response.json(cloud());
+  };
+  const result = await api.authenticateLinyanEntry();
+  assert.equal(result?.identity.token, 'platform-token');
+  assert.equal(location.href, 'https://game.example.com/game?sound=0#map');
+  assert.equal(calls[0].url, '/api/auth/linyan');
+  assert.match(String(calls[0].init?.body), /gt_123/);
+  assert.equal(JSON.parse(String(calls[0].init?.body)).source, 'query');
+  assert.equal(calls[0].init?.redirect, 'error');
+  assert.equal(await api.authenticateLinyanEntry(), null);
+  assert.equal(calls.length, 2);
+});
+
+test('fragment launch stays separate from platform exchange and never restores an old account on failure', async t => {
+  t.after(() => { Reflect.deleteProperty(globalThis, 'window'); });
+  api.persistOnlineIdentity(identity);
+  const location = launchWindow('/game#ly_ticket=one-time&tab=hall');
+  globalThis.fetch = async (_url, init) => {
+    assert.equal(location.hash, '#tab=hall');
+    assert.deepEqual(JSON.parse(String(init?.body)), { ticket: 'one-time', source: 'fragment' });
+    return Response.json({ error: { code: 'GAME_TICKET_INVALID' } }, { status: 400 });
+  };
+  await assert.rejects(api.authenticateLinyanEntry(), /游戏中心/);
+  assert.equal(api.readOnlineIdentity(), null);
+  assert.equal(store.getState().playMode, 'offline');
+});
+
+test('empty, ambiguous and unscoped platform launches are scrubbed before any network call', async t => {
+  t.after(() => { Reflect.deleteProperty(globalThis, 'window'); });
+  globalThis.fetch = async () => { throw new Error('unexpected request'); };
+  for (const params of ['?ly_ticket=', '?ly_ticket=a', '?ly_ticket=a&ly_ticket=b&ly_game=id', '?ly_ticket=a&ly_game=id#ly_ticket=b']) {
+    const location = launchWindow('/game' + params);
+    await assert.rejects(api.authenticateLinyanEntry(), /游戏中心/);
+    assert.equal(location.href, 'https://game.example.com/game');
+  }
+});
+
+test('embedded sessions can use memory when browser storage is blocked', async () => {
+  const { createGameStorage } = await import('../src/engine/gameStorage');
+  const blocked = createGameStorage(() => { throw new Error('SecurityError'); });
+  blocked.setItem('revision', '2');
+  assert.equal(blocked.getItem('revision'), '2');
+  blocked.removeItem('revision');
+  assert.equal(blocked.getItem('revision'), null);
+});
+
 function startSession() {
   store.setState({ coins: 1234 });
   api.persistOnlineIdentity(identity);
